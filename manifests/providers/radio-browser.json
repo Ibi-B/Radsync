@@ -29,19 +29,5 @@
       "minStationCount": 800,
       "minStreamCount": 800
     }
-  },
-  "rotationCleanup": [
-    {
-      "deleteKey": "radsync/state/current/radio-browser/46133361199-431e62d602bd/sha256/149db3f1fea0312aa60bfb531eab8c5dacf89028463494d9518dc6b27e510fe8/active.jsonl.zst",
-      "replacementKey": "radsync/state/previous/radio-browser/46250579801-2e5371dc6040/sha256/149db3f1fea0312aa60bfb531eab8c5dacf89028463494d9518dc6b27e510fe8/previous.jsonl.zst",
-      "replacementRole": "previous",
-      "sha256": "149db3f1fea0312aa60bfb531eab8c5dacf89028463494d9518dc6b27e510fe8"
-    },
-    {
-      "deleteKey": "radsync/state/previous/radio-browser/46133361199-431e62d602bd/sha256/40e97570d0f764d910d9d1bd6e30227528c484c097067e8e423ca6128e53ea56/previous.jsonl.zst",
-      "replacementKey": "radsync/state/archive/radio-browser/2026-11-29T10-10-51Z-46250579801-2e5371dc6040-40e97570d0f764d910d9d1bd6e30227528c484c097067e8e423ca6128e53ea56.jsonl.zst",
-      "replacementRole": "archive",
-      "sha256": "40e97570d0f764d910d9d1bd6e30227528c484c097067e8e423ca6128e53ea56"
-    }
-  ]
+  }
 }
