@@ -3,8 +3,8 @@
   "layoutVersion": 2,
   "format": "radsync-jsonl-zstd-v1",
   "source": "iprd",
-  "objectKey": "radsync/state/current/iprd/46250579801-2e5371dc6040/sha256/542a241d95e29c50385c691fc370361350d3a33dc7f4495848f29ab7441c419c/active.jsonl.zst",
-  "sha256": "542a241d95e29c50385c691fc370361350d3a33dc7f4495848f29ab7441c419c",
+  "objectKey": "radsync/state/current/iprd/46408772896-c9f925ec783b/sha256/c5dd0bd92c9942ef6f6273ac04123ad9a71d0c378ac2c804e3259fe350ddf165/active.jsonl.zst",
+  "sha256": "c5dd0bd92c9942ef6f6273ac04123ad9a71d0c378ac2c804e3259fe350ddf165",
   "compressedBytes": 1550501,
   "stationCount": 40011,
   "streamCount": 40011,
@@ -16,10 +16,10 @@
     "maxStreamDropRatio": 0.15,
     "minRecordProductionCoverage": 0.8
   },
-  "verifiedAt": "2026-11-29T10:13:01.320168+00:00",
+  "verifiedAt": "2026-11-30T11:29:42.456252+00:00",
   "previous": {
-    "objectKey": "radsync/state/previous/iprd/46250579801-2e5371dc6040/sha256/74c7c8d7d96119b24135bf9f464033a21e854efde993aa188470ec7f8b6eec8e/previous.jsonl.zst",
-    "sha256": "74c7c8d7d96119b24135bf9f464033a21e854efde993aa188470ec7f8b6eec8e",
+    "objectKey": "radsync/state/previous/iprd/46408772896-c9f925ec783b/sha256/542a241d95e29c50385c691fc370361350d3a33dc7f4495848f29ab7441c419c/previous.jsonl.zst",
+    "sha256": "542a241d95e29c50385c691fc370361350d3a33dc7f4495848f29ab7441c419c",
     "compressedBytes": 1550501,
     "stationCount": 40011,
     "streamCount": 40011,
@@ -31,5 +31,19 @@
       "minStationCount": 35000,
       "minStreamCount": 35000
     }
-  }
+  },
+  "rotationCleanup": [
+    {
+      "deleteKey": "radsync/state/current/iprd/46250579801-2e5371dc6040/sha256/542a241d95e29c50385c691fc370361350d3a33dc7f4495848f29ab7441c419c/active.jsonl.zst",
+      "replacementKey": "radsync/state/previous/iprd/46408772896-c9f925ec783b/sha256/542a241d95e29c50385c691fc370361350d3a33dc7f4495848f29ab7441c419c/previous.jsonl.zst",
+      "replacementRole": "previous",
+      "sha256": "542a241d95e29c50385c691fc370361350d3a33dc7f4495848f29ab7441c419c"
+    },
+    {
+      "deleteKey": "radsync/state/previous/iprd/46250579801-2e5371dc6040/sha256/74c7c8d7d96119b24135bf9f464033a21e854efde993aa188470ec7f8b6eec8e/previous.jsonl.zst",
+      "replacementKey": "radsync/state/archive/iprd/2026-11-30T11-27-45Z-46408772896-c9f925ec783b-74c7c8d7d96119b24135bf9f464033a21e854efde993aa188470ec7f8b6eec8e.jsonl.zst",
+      "replacementRole": "archive",
+      "sha256": "74c7c8d7d96119b24135bf9f464033a21e854efde993aa188470ec7f8b6eec8e"
+    }
+  ]
 }
