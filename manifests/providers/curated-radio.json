@@ -31,19 +31,5 @@
       "minStationCount": 1,
       "minStreamCount": 1
     }
-  },
-  "rotationCleanup": [
-    {
-      "deleteKey": "radsync/state/current/curated-radio/46408772896-c9f925ec783b/sha256/c7daebdc9b438d43464a3db191283309ef524dfee7dce2a83d18ad59b3199f21/active.jsonl.zst",
-      "replacementKey": "radsync/state/previous/curated-radio/46721057574-03e0fcf836ea/sha256/c7daebdc9b438d43464a3db191283309ef524dfee7dce2a83d18ad59b3199f21/previous.jsonl.zst",
-      "replacementRole": "previous",
-      "sha256": "c7daebdc9b438d43464a3db191283309ef524dfee7dce2a83d18ad59b3199f21"
-    },
-    {
-      "deleteKey": "radsync/state/previous/curated-radio/46408772896-c9f925ec783b/sha256/e751fa321cad1add7af7c79e5e14458bca3eda9dca9edd27dd3001fbe8b13322/previous.jsonl.zst",
-      "replacementKey": "radsync/state/archive/curated-radio/2026-12-01T19-11-22Z-46721057574-03e0fcf836ea-e751fa321cad1add7af7c79e5e14458bca3eda9dca9edd27dd3001fbe8b13322.jsonl.zst",
-      "replacementRole": "archive",
-      "sha256": "e751fa321cad1add7af7c79e5e14458bca3eda9dca9edd27dd3001fbe8b13322"
-    }
-  ]
+  }
 }
