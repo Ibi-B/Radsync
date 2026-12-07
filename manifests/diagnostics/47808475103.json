@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "format": "json-zstd",
+  "runId": "47808475103",
+  "kind": "identity-ambiguity",
+  "objectKey": "radsync/diagnostics/identity-ambiguity-47808475103-e42e04b56fd9-5e8958915b32ce9116c714e619d2d13b9180bb053b89a2878614d3dfd1266449.json.zst",
+  "sha256": "5e8958915b32ce9116c714e619d2d13b9180bb053b89a2878614d3dfd1266449",
+  "compressedBytes": 179779,
+  "verifiedAt": "2026-12-07T11:24:59.910876+00:00"
+}
