@@ -3,31 +3,45 @@
   "layoutVersion": 2,
   "format": "radsync-jsonl-zstd-v1",
   "source": "somafm",
-  "objectKey": "radsync/state/current/somafm/47808475103-e42e04b56fd9/sha256/248243c8bc07abc57d776f3150b53eb0978a7bf19ef3a39ff458aad977b3222c/active.jsonl.zst",
-  "sha256": "248243c8bc07abc57d776f3150b53eb0978a7bf19ef3a39ff458aad977b3222c",
-  "compressedBytes": 8407,
+  "objectKey": "radsync/state/current/somafm/48065389658-7db78d828f37/sha256/cab8fde3f621dde31899e3449132eebdc05e5fd9695160de87a253114077adee/active.jsonl.zst",
+  "sha256": "cab8fde3f621dde31899e3449132eebdc05e5fd9695160de87a253114077adee",
+  "compressedBytes": 8403,
   "stationCount": 51,
   "streamCount": 204,
-  "snapshotUpdatedAt": "2026-12-07T11:17:39.945455+00:00",
+  "snapshotUpdatedAt": "2026-12-08T13:01:01.349158+00:00",
   "anomalyBounds": {
     "minStationCount": 40,
     "maxStationDropRatio": 0.1,
     "minStreamCount": 150,
     "maxStreamDropRatio": 0.15
   },
-  "verifiedAt": "2026-12-07T11:24:51.378041+00:00",
+  "verifiedAt": "2026-12-08T13:15:22.107618+00:00",
   "previous": {
-    "objectKey": "radsync/state/previous/somafm/47808475103-e42e04b56fd9/sha256/309010793d781a1aa41697369dd12ab94b88fe644bc43be09621a8398b561a8a/previous.jsonl.zst",
-    "sha256": "309010793d781a1aa41697369dd12ab94b88fe644bc43be09621a8398b561a8a",
-    "compressedBytes": 8411,
+    "objectKey": "radsync/state/previous/somafm/48065389658-7db78d828f37/sha256/248243c8bc07abc57d776f3150b53eb0978a7bf19ef3a39ff458aad977b3222c/previous.jsonl.zst",
+    "sha256": "248243c8bc07abc57d776f3150b53eb0978a7bf19ef3a39ff458aad977b3222c",
+    "compressedBytes": 8407,
     "stationCount": 51,
     "streamCount": 204,
-    "snapshotUpdatedAt": "2026-12-06T10:09:53.600017+00:00",
+    "snapshotUpdatedAt": "2026-12-07T11:17:39.945455+00:00",
     "anomalyBounds": {
       "maxStationDropRatio": 0.1,
       "maxStreamDropRatio": 0.15,
       "minStationCount": 40,
       "minStreamCount": 150
     }
-  }
+  },
+  "rotationCleanup": [
+    {
+      "deleteKey": "radsync/state/current/somafm/47808475103-e42e04b56fd9/sha256/248243c8bc07abc57d776f3150b53eb0978a7bf19ef3a39ff458aad977b3222c/active.jsonl.zst",
+      "replacementKey": "radsync/state/previous/somafm/48065389658-7db78d828f37/sha256/248243c8bc07abc57d776f3150b53eb0978a7bf19ef3a39ff458aad977b3222c/previous.jsonl.zst",
+      "replacementRole": "previous",
+      "sha256": "248243c8bc07abc57d776f3150b53eb0978a7bf19ef3a39ff458aad977b3222c"
+    },
+    {
+      "deleteKey": "radsync/state/previous/somafm/47808475103-e42e04b56fd9/sha256/309010793d781a1aa41697369dd12ab94b88fe644bc43be09621a8398b561a8a/previous.jsonl.zst",
+      "replacementKey": "radsync/state/archive/somafm/2026-12-08T13-12-52Z-48065389658-7db78d828f37-309010793d781a1aa41697369dd12ab94b88fe644bc43be09621a8398b561a8a.jsonl.zst",
+      "replacementRole": "archive",
+      "sha256": "309010793d781a1aa41697369dd12ab94b88fe644bc43be09621a8398b561a8a"
+    }
+  ]
 }
