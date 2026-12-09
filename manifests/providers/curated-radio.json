@@ -3,12 +3,12 @@
   "layoutVersion": 2,
   "format": "radsync-jsonl-zstd-v1",
   "source": "curated-radio",
-  "objectKey": "radsync/state/current/curated-radio/48065389658-7db78d828f37/sha256/4241ce79e6c7b02ad3016e72fd2bb891b1212bc70b2f87dd752687a162092544/active.jsonl.zst",
-  "sha256": "4241ce79e6c7b02ad3016e72fd2bb891b1212bc70b2f87dd752687a162092544",
-  "compressedBytes": 51355,
+  "objectKey": "radsync/state/current/curated-radio/48325569039-f9c5a1a9db9f/sha256/f17a785c225bfe5321ccc6549ff957f5ef446cc2869f7b8cf11b54f9b229877b/active.jsonl.zst",
+  "sha256": "f17a785c225bfe5321ccc6549ff957f5ef446cc2869f7b8cf11b54f9b229877b",
+  "compressedBytes": 51133,
   "stationCount": 932,
   "streamCount": 932,
-  "snapshotUpdatedAt": "2026-12-08T13:01:32.143525+00:00",
+  "snapshotUpdatedAt": "2026-12-09T14:36:37.712947+00:00",
   "anomalyBounds": {
     "minStationCount": 1,
     "maxStationDropRatio": 0.1,
@@ -16,14 +16,14 @@
     "maxStreamDropRatio": 0.15,
     "minRecordProductionCoverage": 0.8
   },
-  "verifiedAt": "2026-12-08T13:14:21.227579+00:00",
+  "verifiedAt": "2026-12-09T14:41:41.114797+00:00",
   "previous": {
-    "objectKey": "radsync/state/previous/curated-radio/48065389658-7db78d828f37/sha256/faec7a6ac55124e6dce5682674590e0ebff993a8f87564c12e97d520956ec74f/previous.jsonl.zst",
-    "sha256": "faec7a6ac55124e6dce5682674590e0ebff993a8f87564c12e97d520956ec74f",
-    "compressedBytes": 51216,
+    "objectKey": "radsync/state/previous/curated-radio/48325569039-f9c5a1a9db9f/sha256/4241ce79e6c7b02ad3016e72fd2bb891b1212bc70b2f87dd752687a162092544/previous.jsonl.zst",
+    "sha256": "4241ce79e6c7b02ad3016e72fd2bb891b1212bc70b2f87dd752687a162092544",
+    "compressedBytes": 51355,
     "stationCount": 932,
     "streamCount": 932,
-    "snapshotUpdatedAt": "2026-12-07T11:18:09.952085+00:00",
+    "snapshotUpdatedAt": "2026-12-08T13:01:32.143525+00:00",
     "anomalyBounds": {
       "maxStationDropRatio": 0.1,
       "maxStreamDropRatio": 0.15,
@@ -31,5 +31,19 @@
       "minStationCount": 1,
       "minStreamCount": 1
     }
-  }
+  },
+  "rotationCleanup": [
+    {
+      "deleteKey": "radsync/state/current/curated-radio/48065389658-7db78d828f37/sha256/4241ce79e6c7b02ad3016e72fd2bb891b1212bc70b2f87dd752687a162092544/active.jsonl.zst",
+      "replacementKey": "radsync/state/previous/curated-radio/48325569039-f9c5a1a9db9f/sha256/4241ce79e6c7b02ad3016e72fd2bb891b1212bc70b2f87dd752687a162092544/previous.jsonl.zst",
+      "replacementRole": "previous",
+      "sha256": "4241ce79e6c7b02ad3016e72fd2bb891b1212bc70b2f87dd752687a162092544"
+    },
+    {
+      "deleteKey": "radsync/state/previous/curated-radio/48065389658-7db78d828f37/sha256/faec7a6ac55124e6dce5682674590e0ebff993a8f87564c12e97d520956ec74f/previous.jsonl.zst",
+      "replacementKey": "radsync/state/archive/curated-radio/2026-12-09T14-40-10Z-48325569039-f9c5a1a9db9f-faec7a6ac55124e6dce5682674590e0ebff993a8f87564c12e97d520956ec74f.jsonl.zst",
+      "replacementRole": "archive",
+      "sha256": "faec7a6ac55124e6dce5682674590e0ebff993a8f87564c12e97d520956ec74f"
+    }
+  ]
 }
