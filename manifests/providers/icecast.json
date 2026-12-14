@@ -3,31 +3,45 @@
   "layoutVersion": 2,
   "format": "radsync-jsonl-zstd-v1",
   "source": "icecast",
-  "objectKey": "radsync/state/current/icecast/49129971440-963ca41b7180/sha256/21eeec2219e6c3d6a7bd29d828805894886c2a518ad7ebb120976ec76b974fa0/active.jsonl.zst",
-  "sha256": "21eeec2219e6c3d6a7bd29d828805894886c2a518ad7ebb120976ec76b974fa0",
-  "compressedBytes": 829416,
-  "stationCount": 13222,
-  "streamCount": 13222,
-  "snapshotUpdatedAt": "2026-12-13T15:49:44.028781+00:00",
+  "objectKey": "radsync/state/current/icecast/49343697490-bad40e784b04/sha256/0264a5a889a28f6715a5eeb967422a7ebe158ca09b8633eeee8d8f7bb2553b6a/active.jsonl.zst",
+  "sha256": "0264a5a889a28f6715a5eeb967422a7ebe158ca09b8633eeee8d8f7bb2553b6a",
+  "compressedBytes": 819042,
+  "stationCount": 13061,
+  "streamCount": 13061,
+  "snapshotUpdatedAt": "2026-12-14T17:09:28.053493+00:00",
   "anomalyBounds": {
     "minStationCount": 10000,
     "maxStationDropRatio": 0.1,
     "minStreamCount": 10000,
     "maxStreamDropRatio": 0.15
   },
-  "verifiedAt": "2026-12-13T15:54:09.427250+00:00",
+  "verifiedAt": "2026-12-14T17:14:37.150388+00:00",
   "previous": {
-    "objectKey": "radsync/state/previous/icecast/49129971440-963ca41b7180/sha256/a6d8703a792329f14657be7bb549b1222127a427226b78f0e6eb24efe4b3d3b6/previous.jsonl.zst",
-    "sha256": "a6d8703a792329f14657be7bb549b1222127a427226b78f0e6eb24efe4b3d3b6",
-    "compressedBytes": 824322,
-    "stationCount": 13111,
-    "streamCount": 13111,
-    "snapshotUpdatedAt": "2026-12-12T16:47:14.145470+00:00",
+    "objectKey": "radsync/state/previous/icecast/49343697490-bad40e784b04/sha256/21eeec2219e6c3d6a7bd29d828805894886c2a518ad7ebb120976ec76b974fa0/previous.jsonl.zst",
+    "sha256": "21eeec2219e6c3d6a7bd29d828805894886c2a518ad7ebb120976ec76b974fa0",
+    "compressedBytes": 829416,
+    "stationCount": 13222,
+    "streamCount": 13222,
+    "snapshotUpdatedAt": "2026-12-13T15:49:44.028781+00:00",
     "anomalyBounds": {
       "maxStationDropRatio": 0.1,
       "maxStreamDropRatio": 0.15,
       "minStationCount": 10000,
       "minStreamCount": 10000
     }
-  }
+  },
+  "rotationCleanup": [
+    {
+      "deleteKey": "radsync/state/current/icecast/49129971440-963ca41b7180/sha256/21eeec2219e6c3d6a7bd29d828805894886c2a518ad7ebb120976ec76b974fa0/active.jsonl.zst",
+      "replacementKey": "radsync/state/previous/icecast/49343697490-bad40e784b04/sha256/21eeec2219e6c3d6a7bd29d828805894886c2a518ad7ebb120976ec76b974fa0/previous.jsonl.zst",
+      "replacementRole": "previous",
+      "sha256": "21eeec2219e6c3d6a7bd29d828805894886c2a518ad7ebb120976ec76b974fa0"
+    },
+    {
+      "deleteKey": "radsync/state/previous/icecast/49129971440-963ca41b7180/sha256/a6d8703a792329f14657be7bb549b1222127a427226b78f0e6eb24efe4b3d3b6/previous.jsonl.zst",
+      "replacementKey": "radsync/state/archive/icecast/2026-12-14T17-12-53Z-49343697490-bad40e784b04-a6d8703a792329f14657be7bb549b1222127a427226b78f0e6eb24efe4b3d3b6.jsonl.zst",
+      "replacementRole": "archive",
+      "sha256": "a6d8703a792329f14657be7bb549b1222127a427226b78f0e6eb24efe4b3d3b6"
+    }
+  ]
 }
