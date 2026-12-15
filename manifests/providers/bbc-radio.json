@@ -3,31 +3,45 @@
   "layoutVersion": 2,
   "format": "radsync-jsonl-zstd-v1",
   "source": "bbc-radio",
-  "objectKey": "radsync/state/current/bbc-radio/49343697490-bad40e784b04/sha256/741fb25cb60599b561fbd262b56cb7382382dfd07bce977d7d05fb535d464292/active.jsonl.zst",
-  "sha256": "741fb25cb60599b561fbd262b56cb7382382dfd07bce977d7d05fb535d464292",
-  "compressedBytes": 1453,
+  "objectKey": "radsync/state/current/bbc-radio/49651799400-97a48b465888/sha256/d9d9282a3cd385e218f7136d01e5ced22d04a516a8665a36a05ec1adcf75ac4b/active.jsonl.zst",
+  "sha256": "d9d9282a3cd385e218f7136d01e5ced22d04a516a8665a36a05ec1adcf75ac4b",
+  "compressedBytes": 1455,
   "stationCount": 10,
   "streamCount": 10,
-  "snapshotUpdatedAt": "2026-12-14T17:08:51.828878+00:00",
+  "snapshotUpdatedAt": "2026-12-15T21:29:44.538508+00:00",
   "anomalyBounds": {
     "minStationCount": 8,
     "maxStationDropRatio": 0.1,
     "minStreamCount": 8,
     "maxStreamDropRatio": 0.15
   },
-  "verifiedAt": "2026-12-14T17:14:20.518737+00:00",
+  "verifiedAt": "2026-12-15T21:42:47.063093+00:00",
   "previous": {
-    "objectKey": "radsync/state/previous/bbc-radio/49343697490-bad40e784b04/sha256/ec68bd3783976de736725e536b1eca1c22d5f61c62f1a354c0fc49dbf0190b41/previous.jsonl.zst",
-    "sha256": "ec68bd3783976de736725e536b1eca1c22d5f61c62f1a354c0fc49dbf0190b41",
-    "compressedBytes": 1452,
+    "objectKey": "radsync/state/previous/bbc-radio/49651799400-97a48b465888/sha256/741fb25cb60599b561fbd262b56cb7382382dfd07bce977d7d05fb535d464292/previous.jsonl.zst",
+    "sha256": "741fb25cb60599b561fbd262b56cb7382382dfd07bce977d7d05fb535d464292",
+    "compressedBytes": 1453,
     "stationCount": 10,
     "streamCount": 10,
-    "snapshotUpdatedAt": "2026-12-13T15:49:13.989437+00:00",
+    "snapshotUpdatedAt": "2026-12-14T17:08:51.828878+00:00",
     "anomalyBounds": {
       "maxStationDropRatio": 0.1,
       "maxStreamDropRatio": 0.15,
       "minStationCount": 8,
       "minStreamCount": 8
     }
-  }
+  },
+  "rotationCleanup": [
+    {
+      "deleteKey": "radsync/state/current/bbc-radio/49343697490-bad40e784b04/sha256/741fb25cb60599b561fbd262b56cb7382382dfd07bce977d7d05fb535d464292/active.jsonl.zst",
+      "replacementKey": "radsync/state/previous/bbc-radio/49651799400-97a48b465888/sha256/741fb25cb60599b561fbd262b56cb7382382dfd07bce977d7d05fb535d464292/previous.jsonl.zst",
+      "replacementRole": "previous",
+      "sha256": "741fb25cb60599b561fbd262b56cb7382382dfd07bce977d7d05fb535d464292"
+    },
+    {
+      "deleteKey": "radsync/state/previous/bbc-radio/49343697490-bad40e784b04/sha256/ec68bd3783976de736725e536b1eca1c22d5f61c62f1a354c0fc49dbf0190b41/previous.jsonl.zst",
+      "replacementKey": "radsync/state/archive/bbc-radio/2026-12-15T21-40-36Z-49651799400-97a48b465888-ec68bd3783976de736725e536b1eca1c22d5f61c62f1a354c0fc49dbf0190b41.jsonl.zst",
+      "replacementRole": "archive",
+      "sha256": "ec68bd3783976de736725e536b1eca1c22d5f61c62f1a354c0fc49dbf0190b41"
+    }
+  ]
 }
