@@ -29,19 +29,5 @@
       "minStationCount": 8,
       "minStreamCount": 8
     }
-  },
-  "rotationCleanup": [
-    {
-      "deleteKey": "radsync/state/current/bbc-radio/50460962290-81102349a167/sha256/3d14cd219cee30563e4bb2a4b008d0c658542a8085d2438c25fe33f40177fbef/active.jsonl.zst",
-      "replacementKey": "radsync/state/previous/bbc-radio/50598415215-bc9ab078ec7f/sha256/3d14cd219cee30563e4bb2a4b008d0c658542a8085d2438c25fe33f40177fbef/previous.jsonl.zst",
-      "replacementRole": "previous",
-      "sha256": "3d14cd219cee30563e4bb2a4b008d0c658542a8085d2438c25fe33f40177fbef"
-    },
-    {
-      "deleteKey": "radsync/state/previous/bbc-radio/50460962290-81102349a167/sha256/785845fb3133269cf2bfc3d2529166857a1b3a61ce41d0c8f02dc4ea213746ab/previous.jsonl.zst",
-      "replacementKey": "radsync/state/archive/bbc-radio/2026-12-20T07-56-07Z-50598415215-bc9ab078ec7f-785845fb3133269cf2bfc3d2529166857a1b3a61ce41d0c8f02dc4ea213746ab.jsonl.zst",
-      "replacementRole": "archive",
-      "sha256": "785845fb3133269cf2bfc3d2529166857a1b3a61ce41d0c8f02dc4ea213746ab"
-    }
-  ]
+  }
 }
