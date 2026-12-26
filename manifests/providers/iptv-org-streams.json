@@ -3,31 +3,45 @@
   "layoutVersion": 2,
   "format": "radsync-jsonl-zstd-v1",
   "source": "iptv-org-streams",
-  "objectKey": "radsync/state/current/iptv-org-streams/51758060747-96a4684ae6c7/sha256/dd03d45296f86503982eabd0adfdef8b67ecb5f2247faf6b89c5f92c69555c09/active.jsonl.zst",
-  "sha256": "dd03d45296f86503982eabd0adfdef8b67ecb5f2247faf6b89c5f92c69555c09",
-  "compressedBytes": 1118756,
-  "stationCount": 18707,
-  "streamCount": 18707,
-  "snapshotUpdatedAt": "2026-12-25T08:50:48.788949+00:00",
+  "objectKey": "radsync/state/current/iptv-org-streams/51921773950-0eb1064cb007/sha256/8fbbd3ebbabf8c55ff378de888a561b988af4a8b22652aedbd299eec906e0580/active.jsonl.zst",
+  "sha256": "8fbbd3ebbabf8c55ff378de888a561b988af4a8b22652aedbd299eec906e0580",
+  "compressedBytes": 1120614,
+  "stationCount": 18724,
+  "streamCount": 18724,
+  "snapshotUpdatedAt": "2026-12-26T08:28:59.259540+00:00",
   "anomalyBounds": {
     "minStationCount": 15000,
     "maxStationDropRatio": 0.1,
     "minStreamCount": 15000,
     "maxStreamDropRatio": 0.15
   },
-  "verifiedAt": "2026-12-25T08:57:47.869449+00:00",
+  "verifiedAt": "2026-12-26T08:37:12.147087+00:00",
   "previous": {
-    "objectKey": "radsync/state/previous/iptv-org-streams/51758060747-96a4684ae6c7/sha256/92728c63e35b69e8c03edc90bf81f646fac38ed0abcda303fe82143b9fbf4e75/previous.jsonl.zst",
-    "sha256": "92728c63e35b69e8c03edc90bf81f646fac38ed0abcda303fe82143b9fbf4e75",
-    "compressedBytes": 1118495,
-    "stationCount": 18714,
-    "streamCount": 18714,
-    "snapshotUpdatedAt": "2026-12-24T08:36:41.911238+00:00",
+    "objectKey": "radsync/state/previous/iptv-org-streams/51921773950-0eb1064cb007/sha256/dd03d45296f86503982eabd0adfdef8b67ecb5f2247faf6b89c5f92c69555c09/previous.jsonl.zst",
+    "sha256": "dd03d45296f86503982eabd0adfdef8b67ecb5f2247faf6b89c5f92c69555c09",
+    "compressedBytes": 1118756,
+    "stationCount": 18707,
+    "streamCount": 18707,
+    "snapshotUpdatedAt": "2026-12-25T08:50:48.788949+00:00",
     "anomalyBounds": {
       "maxStationDropRatio": 0.1,
       "maxStreamDropRatio": 0.15,
       "minStationCount": 15000,
       "minStreamCount": 15000
     }
-  }
+  },
+  "rotationCleanup": [
+    {
+      "deleteKey": "radsync/state/current/iptv-org-streams/51758060747-96a4684ae6c7/sha256/dd03d45296f86503982eabd0adfdef8b67ecb5f2247faf6b89c5f92c69555c09/active.jsonl.zst",
+      "replacementKey": "radsync/state/previous/iptv-org-streams/51921773950-0eb1064cb007/sha256/dd03d45296f86503982eabd0adfdef8b67ecb5f2247faf6b89c5f92c69555c09/previous.jsonl.zst",
+      "replacementRole": "previous",
+      "sha256": "dd03d45296f86503982eabd0adfdef8b67ecb5f2247faf6b89c5f92c69555c09"
+    },
+    {
+      "deleteKey": "radsync/state/previous/iptv-org-streams/51758060747-96a4684ae6c7/sha256/92728c63e35b69e8c03edc90bf81f646fac38ed0abcda303fe82143b9fbf4e75/previous.jsonl.zst",
+      "replacementKey": "radsync/state/archive/iptv-org-streams/2026-12-26T08-33-57Z-51921773950-0eb1064cb007-92728c63e35b69e8c03edc90bf81f646fac38ed0abcda303fe82143b9fbf4e75.jsonl.zst",
+      "replacementRole": "archive",
+      "sha256": "92728c63e35b69e8c03edc90bf81f646fac38ed0abcda303fe82143b9fbf4e75"
+    }
+  ]
 }
