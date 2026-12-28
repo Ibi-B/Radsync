@@ -61,6 +61,16 @@ These are separate concepts. One station can have multiple provider IDs and many
 
 - Provider IDs remain qualified by their original provider at stream level under `providerSources`. The legacy flattened `sourceStationIds` field is compatibility-only and must never drive identity matching when a provider map is available.
 - Retrieval coverage and parse coverage are reported separately. Record-production coverage is also reported, because a retrieved playlist that emits no records is not equivalent to one that successfully contributed stations.
-- The current M3U inputs have no reliable, format-defined marker for intentional emptiness. Header-only or comment-only files are therefore unparseable until an upstream-specific empty marker is documented; they must not authorize deletion of prior station records.
+- The current M3U inputs have no format-defined marker for intentional emptiness. A header-only or comment-only file is therefore unparseable and must not authorize deletion of prior station records, except for the explicit allowlist in the next section.
 - Every failed or unparseable playlist path must be mapped to prior source provenance before a partial snapshot can be saved. If even one path cannot be mapped, restore the entire last-good provider snapshot.
-- A future valid-empty exemption requires a documented upstream marker that unambiguously distinguishes an intentionally empty playlist from truncation or malformed input. No such exemption is enabled for the current M3U sources.
+- Any further valid-empty exemption requires a documented upstream marker, or a reviewed per-file inspection recorded in this policy. Patterns and wildcards are not permitted.
+
+## Valid-empty playlist allowlist
+
+The allowlist lives in `VALID_EMPTY_PLAYLIST_ALLOWLIST` in `sources/github_playlists.py`. It is keyed by repository and lists exact playlist paths.
+
+- Current entries: repository `iprd-org/IPRD`, paths `streams/aq/aq.m3u`, `streams/io/io.m3u` and `streams/kp/kp.m3u`. Each was inspected upstream and contained only the `#EXTM3U` header.
+- A file qualifies only if it is on the allowlist for its repository and its body is exactly the `#EXTM3U` header plus blank lines. Any `#EXTINF` line, URL line, comment or other content disqualifies it, and the file is handled as before.
+- A qualifying file is classified `valid-empty` and is not counted as skipped. Prior records attributed to that path are not preserved, because the upstream file is intentionally empty.
+- The exemption never applies to retrieval failures, decode or parse failures, other paths, or other repositories. Those remain fail-closed.
+- Changing the allowlist requires a reviewed change that records the upstream inspection of each added file, and an update to the regression tests.
