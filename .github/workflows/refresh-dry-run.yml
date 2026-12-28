@@ -118,8 +118,8 @@ jobs:
         if: ${{ steps.build_catalogue.outcome == 'success' }}
         run: python scripts/validate_catalog.py
 
-      - name: Generate station identity continuity report
-        id: continuity
+      - name: Compare station UUID sets and published stream URLs
+        id: set_check
         if: ${{ steps.build_catalogue.outcome == 'success' && steps.previous_catalogue.outputs.available == 'true' }}
         run: |
           set -euo pipefail
@@ -128,6 +128,95 @@ jobs:
           CURRENT_STATIONS="$(CURRENT_MASTER="$CURRENT_MASTER" python -c 'import json, os; from pathlib import Path; master=Path("output") / os.environ["CURRENT_MASTER"]; payload=json.loads(master.read_text()); print((master.parent / payload["stationsUrl"]).as_posix())')"
           echo "CURRENT_VERSION=$CURRENT_VERSION" >> "$GITHUB_ENV"
           echo "CURRENT_STATIONS=$CURRENT_STATIONS" >> "$GITHUB_ENV"
+          export CURRENT_VERSION CURRENT_STATIONS
+          python - <<'PY'
+          import json
+          import os
+          from collections import Counter
+          from pathlib import Path
+
+          previous = json.loads(Path("continuity/previous-stations.json").read_text(encoding="utf-8"))["stations"]
+          current = json.loads(Path(os.environ["CURRENT_STATIONS"]).read_text(encoding="utf-8"))["stations"]
+
+
+          def stream_urls(station):
+              return {
+                  str(stream.get("url") or "").strip()
+                  for stream in station.get("streams", [])
+                  if stream.get("url")
+              }
+
+
+          def source_names(station):
+              return {
+                  str(stream.get("source") or "")
+                  for stream in station.get("streams", [])
+                  if stream.get("source")
+              }
+
+
+          previous_by_id = {item["stationUuid"]: item for item in previous if item.get("stationUuid")}
+          current_ids = {item["stationUuid"] for item in current if item.get("stationUuid")}
+          current_urls = set()
+          for station in current:
+              current_urls |= stream_urls(station)
+
+          previous_ids = set(previous_by_id)
+          retained = previous_ids & current_ids
+          not_retained = previous_ids - current_ids
+          added = current_ids - previous_ids
+          url_still_published = {
+              station_id for station_id in not_retained
+              if stream_urls(previous_by_id[station_id]) & current_urls
+          }
+          all_urls_gone = not_retained - url_still_published
+          previous_url_count = sum(len(stream_urls(item)) for item in previous_by_id.values())
+
+
+          def by_source(ids):
+              counter = Counter()
+              for station_id in ids:
+                  for name in source_names(previous_by_id[station_id]):
+                      counter[name] += 1
+              return dict(sorted(counter.items()))
+
+
+          total = len(previous_ids)
+          result = {
+              "previousStations": total,
+              "currentStations": len(current_ids),
+              "currentToPreviousRatio": round(len(current_ids) / total, 4) if total else None,
+              "retained": len(retained),
+              "notRetained": len(not_retained),
+              "added": len(added),
+              "notRetainedShare": round(len(not_retained) / total, 4) if total else None,
+              "previousStreamUrls": previous_url_count,
+              "currentStreamUrls": len(current_urls),
+              "notRetainedWithUrlStillPublished": len(url_still_published),
+              "notRetainedWithAllUrlsGone": len(all_urls_gone),
+              "allUrlsGoneShare": round(len(all_urls_gone) / total, 4) if total else None,
+              "previousBySource": by_source(previous_ids),
+              "notRetainedBySource": by_source(not_retained),
+              "urlStillPublishedBySource": by_source(url_still_published),
+              "allUrlsGoneBySource": by_source(all_urls_gone),
+              "urlCheckReliable": previous_url_count > 0 and len(current_urls) > 0,
+          }
+          Path("continuity").mkdir(exist_ok=True)
+          Path("continuity/set-check.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
+          PY
+          {
+            echo "### Set-based continuity check (counts only)"
+            echo '```json'
+            cat continuity/set-check.json
+            echo
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Generate station identity continuity report (timed pair matcher)
+        id: continuity
+        if: ${{ steps.set_check.outcome == 'success' }}
+        run: |
+          set -euo pipefail
           mkdir -p state/identity-continuity
           set +e
           timeout 1500 python -m scripts.station_identity_continuity \
@@ -153,8 +242,8 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Check whether unmatched stations still have published stream URLs
-        id: url_check
+      - name: Classify unmatched stations using the continuity report
+        id: matcher_check
         if: ${{ steps.continuity.outputs.completed == 'true' }}
         run: |
           set -euo pipefail
@@ -183,12 +272,9 @@ jobs:
               current_urls |= stream_urls(station)
 
           previous_by_id = {item["stationUuid"]: item for item in previous if item.get("stationUuid")}
-          previous_url_count = sum(len(stream_urls(item)) for item in previous_by_id.values())
-          retained = set(report["retainedStationUuids"])
           removed = set(report["removedStationUuids"])
           matched = {c["previousStationUuid"] for c in report["changes"] if c["confidence"] in ("high", "low")}
           ambiguous = {c["previousStationUuid"] for c in report["changes"] if c["confidence"] == "ambiguous"}
-          not_retained = set(previous_by_id) - retained
 
 
           def count_present(ids):
@@ -199,29 +285,21 @@ jobs:
 
 
           result = {
-              "previousStations": len(previous_by_id),
-              "previousStreamUrls": previous_url_count,
-              "currentStreamUrls": len(current_urls),
-              "retained": len(retained),
-              "notRetained": len(not_retained),
-              "notRetainedWithUrlStillPublished": count_present(not_retained),
               "changedMatched": len(matched),
               "changedMatchedLowConfidence": sum(1 for c in report["changes"] if c["confidence"] == "low"),
               "changedWithUrlStillPublished": count_present(matched),
               "ambiguous": len(ambiguous),
               "removed": len(removed),
-              "removedShare": round(len(removed) / len(previous_by_id), 4) if previous_by_id else None,
               "removedWithUrlStillPublished": count_present(removed),
               "removedWithAllUrlsGone": len(removed) - count_present(removed),
-              "urlCheckReliable": previous_url_count > 0 and len(current_urls) > 0,
           }
           Path("continuity").mkdir(exist_ok=True)
-          Path("continuity/url-check.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
+          Path("continuity/matcher-check.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
           PY
           {
-            echo "### Stream-URL continuity check (counts only)"
+            echo "### Matcher classification check (counts only)"
             echo '```json'
-            cat continuity/url-check.json
+            cat continuity/matcher-check.json
             echo
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
@@ -237,7 +315,8 @@ jobs:
           name: identity-continuity-dry-run-${{ github.run_id }}
           path: |
             state/identity-continuity/*.json.gz
-            continuity/url-check.json
+            continuity/set-check.json
+            continuity/matcher-check.json
           if-no-files-found: warn
           retention-days: 14
 
