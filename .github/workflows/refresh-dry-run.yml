@@ -1,0 +1,260 @@
+# Read-only rehearsal of the production refresh (refresh.yml).
+# It restores provider snapshots, runs the tests, builds and validates the
+# catalogue, and compares station identities with the published catalogue.
+# It never advances provider state, never updates the state branch and never
+# publishes or deploys the catalogue. Only the restore step receives object
+# storage credentials, and tests/test_refresh_dry_run_workflow.py enforces this.
+name: Refresh dry run (read-only)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: radsync-refresh-dry-run
+  cancel-in-progress: false
+
+jobs:
+  dry-run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out the selected ref
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Check out provider manifests without credentials
+        id: state_checkout
+        uses: actions/checkout@v4
+        with:
+          ref: radsync-state
+          path: state
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Clear previous refresh report
+        run: mkdir -p state/diagnostics && rm -f state/diagnostics/source-report.json
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: python -m pip install --upgrade pip && python -m pip install -r requirements.txt
+
+      - name: Restore externally stored provider snapshots
+        env:
+          RADSYNC_S3_BUCKET: ${{ vars.RADSYNC_S3_BUCKET }}
+          RADSYNC_S3_ENDPOINT: ${{ vars.RADSYNC_S3_ENDPOINT }}
+          RADSYNC_S3_REGION: ${{ vars.RADSYNC_S3_REGION }}
+          RADSYNC_S3_PREFIX: ${{ vars.RADSYNC_S3_PREFIX }}
+          RADSYNC_DIAGNOSTICS_PREFIX: ${{ vars.RADSYNC_DIAGNOSTICS_PREFIX }}
+          RADSYNC_S3_ACCESS_KEY_ID: ${{ secrets.RADSYNC_S3_ACCESS_KEY_ID }}
+          RADSYNC_S3_SECRET_ACCESS_KEY: ${{ secrets.RADSYNC_S3_SECRET_ACCESS_KEY }}
+        run: |
+          set -euo pipefail
+          python -m sources.state_cli restore-external --state-dir state --config config/sources.json
+
+      - name: Validate restored provider state
+        id: validate_state
+        run: python -m sources.state_cli validate --state-dir state
+
+      - name: Run regression tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Capture previous published station index
+        id: previous_catalogue
+        env:
+          PAGES_URL: ${{ vars.RADSYNC_PAGES_URL }}
+        run: |
+          set -euo pipefail
+          mkdir -p continuity
+          if [ -z "${PAGES_URL:-}" ]; then
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::RADSYNC_PAGES_URL is not configured; the identity continuity comparison cannot run."
+            exit 0
+          fi
+          if python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          from urllib.request import urlopen
+
+          base = os.environ["PAGES_URL"].rstrip("/")
+          with urlopen(base + "/current/master-index.json", timeout=30) as response:
+              pointer = json.load(response)
+          master_path = pointer["masterIndex"].lstrip("/")
+          with urlopen(base + "/" + master_path, timeout=30) as response:
+              master = json.load(response)
+          version_prefix = pointer["masterIndex"].rsplit("/", 1)[0]
+          stations_path = master["stationsUrl"].lstrip("/")
+          with urlopen(base + "/" + version_prefix + "/" + stations_path, timeout=30) as response:
+              stations = json.load(response)
+          if not isinstance(stations.get("stations"), list) or not stations["stations"]:
+              raise ValueError("Previous station index is empty or invalid")
+          Path("continuity/previous-stations.json").write_text(json.dumps(stations), encoding="utf-8")
+          Path("continuity/previous-version.txt").write_text(str(pointer["version"]), encoding="utf-8")
+          PY
+          then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Could not capture the previous catalogue; the identity continuity comparison cannot run."
+          fi
+
+      - name: Build catalogue using fresh or last-good provider data
+        id: build_catalogue
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python -m scripts.build_radio_catalog --state-dir state
+
+      - name: Validate built catalogue
+        if: ${{ steps.build_catalogue.outcome == 'success' }}
+        run: python scripts/validate_catalog.py
+
+      - name: Generate station identity continuity report
+        id: continuity
+        if: ${{ steps.build_catalogue.outcome == 'success' && steps.previous_catalogue.outputs.available == 'true' }}
+        run: |
+          set -euo pipefail
+          CURRENT_VERSION="$(python -c 'import json; from pathlib import Path; p=json.loads(Path("output/current/master-index.json").read_text()); print(p["version"])')"
+          CURRENT_MASTER="$(python -c 'import json; from pathlib import Path; p=json.loads(Path("output/current/master-index.json").read_text()); print(p["masterIndex"])')"
+          CURRENT_STATIONS="$(CURRENT_MASTER="$CURRENT_MASTER" python -c 'import json, os; from pathlib import Path; master=Path("output") / os.environ["CURRENT_MASTER"]; payload=json.loads(master.read_text()); print((master.parent / payload["stationsUrl"]).as_posix())')"
+          echo "CURRENT_VERSION=$CURRENT_VERSION" >> "$GITHUB_ENV"
+          echo "CURRENT_STATIONS=$CURRENT_STATIONS" >> "$GITHUB_ENV"
+          mkdir -p state/identity-continuity
+          set +e
+          timeout 1500 python -m scripts.station_identity_continuity \
+            --previous continuity/previous-stations.json \
+            --current "$CURRENT_STATIONS" \
+            --output state/identity-continuity/"$CURRENT_VERSION".json
+          status=$?
+          set -e
+          if [ "$status" -eq 124 ]; then
+            echo "completed=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::The identity continuity comparison exceeded 25 minutes and was stopped."
+            exit 0
+          fi
+          if [ "$status" -ne 0 ]; then
+            exit "$status"
+          fi
+          echo "completed=true" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Identity continuity (counts only)"
+            echo '```json'
+            python -c 'import json,sys; p=json.load(open(sys.argv[1])); print(json.dumps({k:p[k] for k in ("previousStationCount","currentStationCount","retained","changed","removed","added","ambiguousPrevious","ambiguousCurrent")}, indent=2))' \
+              state/identity-continuity/"$CURRENT_VERSION".json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Check whether unmatched stations still have published stream URLs
+        id: url_check
+        if: ${{ steps.continuity.outputs.completed == 'true' }}
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          report = json.loads(
+              (Path("state/identity-continuity") / (os.environ["CURRENT_VERSION"] + ".json")).read_text(encoding="utf-8")
+          )
+          previous = json.loads(Path("continuity/previous-stations.json").read_text(encoding="utf-8"))["stations"]
+          current = json.loads(Path(os.environ["CURRENT_STATIONS"]).read_text(encoding="utf-8"))["stations"]
+
+
+          def stream_urls(station):
+              return {
+                  str(stream.get("url") or "").strip()
+                  for stream in station.get("streams", [])
+                  if stream.get("url")
+              }
+
+
+          current_urls = set()
+          for station in current:
+              current_urls |= stream_urls(station)
+
+          previous_by_id = {item["stationUuid"]: item for item in previous if item.get("stationUuid")}
+          previous_url_count = sum(len(stream_urls(item)) for item in previous_by_id.values())
+          retained = set(report["retainedStationUuids"])
+          removed = set(report["removedStationUuids"])
+          matched = {c["previousStationUuid"] for c in report["changes"] if c["confidence"] in ("high", "low")}
+          ambiguous = {c["previousStationUuid"] for c in report["changes"] if c["confidence"] == "ambiguous"}
+          not_retained = set(previous_by_id) - retained
+
+
+          def count_present(ids):
+              return sum(
+                  1 for station_id in ids
+                  if station_id in previous_by_id and stream_urls(previous_by_id[station_id]) & current_urls
+              )
+
+
+          result = {
+              "previousStations": len(previous_by_id),
+              "previousStreamUrls": previous_url_count,
+              "currentStreamUrls": len(current_urls),
+              "retained": len(retained),
+              "notRetained": len(not_retained),
+              "notRetainedWithUrlStillPublished": count_present(not_retained),
+              "changedMatched": len(matched),
+              "changedMatchedLowConfidence": sum(1 for c in report["changes"] if c["confidence"] == "low"),
+              "changedWithUrlStillPublished": count_present(matched),
+              "ambiguous": len(ambiguous),
+              "removed": len(removed),
+              "removedShare": round(len(removed) / len(previous_by_id), 4) if previous_by_id else None,
+              "removedWithUrlStillPublished": count_present(removed),
+              "removedWithAllUrlsGone": len(removed) - count_present(removed),
+              "urlCheckReliable": previous_url_count > 0 and len(current_urls) > 0,
+          }
+          Path("continuity").mkdir(exist_ok=True)
+          Path("continuity/url-check.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
+          PY
+          {
+            echo "### Stream-URL continuity check (counts only)"
+            echo '```json'
+            cat continuity/url-check.json
+            echo
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Compress identity continuity report
+        if: ${{ steps.continuity.outputs.completed == 'true' }}
+        run: gzip -9 state/identity-continuity/*.json
+
+      - name: Upload identity continuity results
+        if: ${{ always() && steps.build_catalogue.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: identity-continuity-dry-run-${{ github.run_id }}
+          path: |
+            state/identity-continuity/*.json.gz
+            continuity/url-check.json
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload identity ambiguity diagnostics
+        if: ${{ always() && steps.state_checkout.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: identity-ambiguity-dry-run-${{ github.run_id }}
+          path: state/diagnostics/identity-ambiguity.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Upload refresh report
+        if: ${{ always() && steps.state_checkout.outcome == 'success' && steps.build_catalogue.outcome != 'skipped' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: refresh-report-dry-run-${{ github.run_id }}
+          path: state/diagnostics/source-report.json
+          if-no-files-found: warn
+          retention-days: 30
