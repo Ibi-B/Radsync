@@ -57,6 +57,15 @@ class RefreshDryRunWorkflowTests(unittest.TestCase):
         commands = set(re.findall(r"sources\.state_cli\s+([a-z-]+)", self.active))
         self.assertEqual(ALLOWED_STATE_COMMANDS, commands)
 
+    def test_set_based_check_runs_before_the_timed_pair_matcher(self):
+        self.assertLess(self.active.index("id: set_check"), self.active.index("id: continuity"))
+        self.assertIn("steps.set_check.outcome == 'success'", self.active)
+        self.assertIn("timeout 1500", self.active)
+
+    def test_set_based_results_are_uploaded(self):
+        self.assertIn("continuity/set-check.json", self.active)
+        self.assertIn("continuity/matcher-check.json", self.active)
+
 
 if __name__ == "__main__":
     unittest.main()
