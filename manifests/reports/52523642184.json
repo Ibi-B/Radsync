@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "format": "json-zstd",
+  "runId": "52523642184",
+  "objectKey": "radsync/diagnostics/refresh-report-52523642184-a1784d4c8fd8-a65bae48ffae1827f02b9899cd034e0472ad632613198fb54762dfad937e7dc7.json.zst",
+  "sha256": "a65bae48ffae1827f02b9899cd034e0472ad632613198fb54762dfad937e7dc7",
+  "compressedBytes": 13854295,
+  "verifiedAt": "2026-12-29T13:47:10.933486+00:00"
+}
