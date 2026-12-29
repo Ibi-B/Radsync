@@ -8,6 +8,11 @@ name: Refresh dry run (read-only)
 
 on:
   workflow_dispatch:
+    inputs:
+      run_pair_matcher:
+        description: "Also run the timed pairwise identity matcher (up to 25 minutes)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -118,6 +123,68 @@ jobs:
         if: ${{ steps.build_catalogue.outcome == 'success' }}
         run: python scripts/validate_catalog.py
 
+      - name: Summarize provider refresh report
+        id: provider_summary
+        if: ${{ always() && steps.state_checkout.outcome == 'success' }}
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json
+          import os
+          import re
+          from pathlib import Path
+
+          path = Path("state/diagnostics/source-report.json")
+          out = ["### Provider refresh summary (counts and status only)"]
+          if not path.exists():
+              out.append("No source report was written by this run.")
+          else:
+              text = path.read_text(encoding="utf-8")
+              report = json.loads(text)
+
+              def matches(node):
+                  return isinstance(node, dict) and "status" in node and ("playlistRefresh" in node or "snapshotStatus" in node)
+
+              def walk(node, key=None):
+                  if matches(node):
+                      yield key, node
+                  elif isinstance(node, dict):
+                      for child_key, value in node.items():
+                          yield from walk(value, child_key)
+                  elif isinstance(node, list):
+                      for value in node:
+                          yield from walk(value, None)
+
+              def clean(value):
+                  if isinstance(value, (list, tuple)):
+                      value = "; ".join(str(item) for item in value[:2])
+                  return re.sub(r"https?://\S+", "[url removed]", str(value))[:200]
+
+              entries = list(walk(report))
+              out.append("")
+              out.append("| Provider | Status | Snapshot | Stations | Playlist refresh counts | Legacy-incomplete mentions |")
+              out.append("| --- | --- | --- | --- | --- | --- |")
+              problems = []
+              for key, node in entries:
+                  label = next((str(node[k]) for k in ("source", "sourceId", "id", "name", "provider", "label") if node.get(k)), key or "?")
+                  stations = next((node[k] for k in ("stationCount", "stations", "count") if isinstance(node.get(k), int)), "")
+                  refresh = node.get("playlistRefresh") if isinstance(node.get("playlistRefresh"), dict) else {}
+                  counts = ", ".join(f"{k}={v}" for k, v in sorted(refresh.items()) if isinstance(v, int) and not isinstance(v, bool))
+                  legacy = json.dumps(node).count("legacy-incomplete-provenance")
+                  out.append(f"| {label} | {node.get('status', '')} | {node.get('snapshotStatus', '')} | {stations} | {counts} | {legacy} |")
+                  if str(node.get("status", "")).lower() not in ("ok", "success", "fresh", "refreshed"):
+                      error = next((node[k] for k in ("error", "errors", "message", "reason") if node.get(k)), "")
+                      problems.append(f"- {label}: status {node.get('status', '')}, snapshot {node.get('snapshotStatus', '')}" + (f", {clean(error)}" if error else ""))
+              if not entries:
+                  out.append("| (no provider entries recognised in the report) | | | | | |")
+              out.append("")
+              out.append("Stale, failed or otherwise non-ok providers:" if problems else "No stale, failed or non-ok providers.")
+              out.extend(problems)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as handle:
+              handle.write("\n".join(out) + "\n")
+          PY
+
       - name: Compare station UUID sets and published stream URLs
         id: set_check
         if: ${{ steps.build_catalogue.outcome == 'success' && steps.previous_catalogue.outputs.available == 'true' }}
@@ -155,8 +222,18 @@ jobs:
               }
 
 
+          def provider_names(station):
+              return {str(name) for name in (station.get("sources") or []) if name} | source_names(station)
+
+
           def name_key(station):
               return str(station.get("name") or "").strip().casefold()
+
+
+          def bucket(count):
+              if count < 5:
+                  return str(count)
+              return "5-9" if count < 10 else "10+"
 
 
           previous_by_id = {item["stationUuid"]: item for item in previous if item.get("stationUuid")}
@@ -192,6 +269,14 @@ jobs:
               return dict(sorted(counter.items()))
 
 
+          def nested(counters):
+              return {
+                  source: {key: dict(sorted(value.items())) if isinstance(value, Counter) else value
+                           for key, value in sorted(parts.items())}
+                  for source, parts in sorted(counters.items())
+              }
+
+
           categories = {
               "singleHolderSameNameNewUuid": set(),
               "singleHolderSameNameExistingUuid": set(),
@@ -199,6 +284,9 @@ jobs:
               "multipleHoldersWithSameName": set(),
               "multipleHoldersNoSameName": set(),
           }
+          holder_mix = {}
+          holder_providers = {}
+          multi_detail = {}
           for station_id in url_still_published:
               previous_station = previous_by_id[station_id]
               holders = set()
@@ -217,6 +305,32 @@ jobs:
               else:
                   category = "multipleHoldersNoSameName"
               categories[category].add(station_id)
+
+              previous_providers = provider_names(previous_station)
+              holder_provider_set = set()
+              for holder in holders:
+                  holder_provider_set |= provider_names(current_by_id[holder])
+              cross = bool(holder_provider_set - previous_providers)
+              for source in source_names(previous_station):
+                  mix = holder_mix.setdefault(source, Counter())
+                  mix["crossProvider" if cross else "sameProviderOnly"] += 1
+                  coverage = holder_providers.setdefault(source, Counter())
+                  for provider in holder_provider_set:
+                      coverage[provider] += 1
+                  if category == "multipleHoldersWithSameName":
+                      detail = multi_detail.setdefault(source, {
+                          "stations": 0,
+                          "holderCountDistribution": Counter(),
+                          "holderUuidKind": Counter(),
+                          "holderProviderCoverage": Counter(),
+                      })
+                      detail["stations"] += 1
+                      detail["holderCountDistribution"][bucket(len(same_name))] += 1
+                      new_holders = len(same_name & added)
+                      kind = "allNew" if new_holders == len(same_name) else "allRetained" if new_holders == 0 else "mixed"
+                      detail["holderUuidKind"][kind] += 1
+                      for provider in set().union(*(provider_names(current_by_id[h]) for h in same_name)):
+                          detail["holderProviderCoverage"][provider] += 1
 
           total = len(previous_ids)
           result = {
@@ -241,6 +355,9 @@ jobs:
               "urlNameBreakdown": {name: len(ids) for name, ids in categories.items()},
               "urlNameBreakdownTotal": sum(len(ids) for ids in categories.values()),
               "urlNameBreakdownBySource": {name: by_source(ids) for name, ids in categories.items()},
+              "urlStillPublishedHolderMixBySource": {s: dict(sorted(c.items())) for s, c in sorted(holder_mix.items())},
+              "urlStillPublishedHolderProvidersBySource": {s: dict(sorted(c.items())) for s, c in sorted(holder_providers.items())},
+              "multiHolderSameNameDetailBySource": nested(multi_detail),
               "urlCheckReliable": len(previous_urls) > 0 and len(current_urls) > 0,
           }
           Path("continuity").mkdir(exist_ok=True)
@@ -254,9 +371,9 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Generate station identity continuity report (timed pair matcher)
+      - name: Generate station identity continuity report (timed pair matcher, opt-in)
         id: continuity
-        if: ${{ steps.set_check.outcome == 'success' }}
+        if: ${{ steps.set_check.outcome == 'success' && inputs.run_pair_matcher == true }}
         run: |
           set -euo pipefail
           mkdir -p state/identity-continuity
