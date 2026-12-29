@@ -167,7 +167,7 @@ for HOST in "${SELECTED[@]}"; do
 
   if [[ "$PAGE_COMPLETE" == "true" ]]; then
     jq -s '
-      def trim: gsub("^\\\\s+|\\\\s+$"; "");
+      def trim: gsub("^\\s+|\\s+$"; "");
       add as $r | {
         rows: ($r | length),
         distinct_uuids: ([$r[].stationuuid] | unique | length),
