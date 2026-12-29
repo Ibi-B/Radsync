@@ -1,129 +1,197 @@
 #!/usr/bin/env bash
-# Read-only Radio Browser mirror audit. Requires bash, curl, jq.
+# Read-only Radio Browser mirror audit. Requires bash, curl, jq, sha256sum.
 set -Eeuo pipefail
 
-USER_AGENT="${USER_AGENT:-Radsync/1.0}"
-OUTPUT_DIR="${OUTPUT_DIR:-radio-browser-audit-$(date -u +%Y%m%dT%H%M%SZ)}"
-REQUEST_TIMEOUT="${REQUEST_TIMEOUT:-300}"
-CONNECT_TIMEOUT="${CONNECT_TIMEOUT:-20}"
-FULL_LIMIT="${FULL_LIMIT:-100000}"
+USER_AGENT="\${USER_AGENT:-Radsync/1.0}"
+OUTPUT_DIR="\${OUTPUT_DIR:-radio-browser-audit-$(date -u +%Y%m%dT%H%M%SZ)}"
+REQUEST_TIMEOUT="\${REQUEST_TIMEOUT:-300}"
+CONNECT_TIMEOUT="\${CONNECT_TIMEOUT:-20}"
+FULL_LIMIT="\${FULL_LIMIT:-100000}"
+PAGE_SIZE="\${PAGE_SIZE:-1000}"
+PAGE_DELAY="\${PAGE_DELAY:-0.25}"
 
 command -v curl >/dev/null 2>&1 || { echo "ERROR: curl is required" >&2; exit 1; }
 command -v jq >/dev/null 2>&1 || { echo "ERROR: jq is required" >&2; exit 1; }
+command -v sha256sum >/dev/null 2>&1 || { echo "ERROR: sha256sum is required" >&2; exit 1; }
 mkdir -p "$OUTPUT_DIR"
 SUMMARY="$OUTPUT_DIR/summary.tsv"
-printf 'mirror\thttp_status\tstats_stations\tdefault_rows\texplicit_limit_rows\tnormalizable_rows\tdropped_rows\tdistinct_resolved_urls\tdistinct_original_urls\tstations_bytes\tcontent_length\tcontent_encoding\tetag\tlast_modified\tlink\n' > "$SUMMARY"
+printf 'mirror\thttp_status\tstats_stations\tdefault_rows\tdefault_repeat_rows\tdefault_identical\tlimit_rows\tpage_rows\tpage_count\tpage_complete\tnormalizable_rows\tdropped_rows\tcontent_length\tcontent_encoding\tetag\tlast_modified\tlink\n' > "$SUMMARY"
 
 SERVERS="$OUTPUT_DIR/servers.json"
 echo "Discovering Radio Browser mirrors..."
 curl --fail --silent --show-error --location --connect-timeout "$CONNECT_TIMEOUT" --max-time "$REQUEST_TIMEOUT" -A "$USER_AGENT" "https://all.api.radio-browser.info/json/servers" -o "$SERVERS"
 
-DE1_HOST="$(jq -r '[.[]? | .name // empty] | map(select(startswith("de1.api.radio-browser.info"))) | .[0] // empty' "$SERVERS")"
-OTHER_HOST="$(jq -r '[.[]? | .name // empty] | map(select(endswith(".api.radio-browser.info") and (startswith("de1.api.radio-browser.info") | not))) | .[0] // empty' "$SERVERS")"
-if [[ -z "$DE1_HOST" ]]; then DE1_HOST="de1.api.radio-browser.info"; fi
-if [[ -z "$OTHER_HOST" ]]; then
-  echo "ERROR: Mirror discovery did not return a second distinct host. See $SERVERS" >&2
+# .name is already a fully-qualified hostname; never append the API suffix.
+mapfile -t HOSTS < <(jq -r '[.[]? | .name // empty] | unique | .[]' "$SERVERS")
+SELECTED=()
+for CANDIDATE in "de1.api.radio-browser.info" "\${HOSTS[@]}"; do
+  [[ -n "$CANDIDATE" ]] || continue
+  FOUND=0
+  for EXISTING in "\${SELECTED[@]}"; do [[ "$EXISTING" == "$CANDIDATE" ]] && FOUND=1; done
+  if [[ "$FOUND" -eq 0 ]]; then
+    SELECTED+=("$CANDIDATE")
+  fi
+  [[ "\${#SELECTED[@]}" -ge 3 ]] && break
+done
+if [[ "\${#SELECTED[@]}" -lt 3 ]]; then
+  echo "ERROR: Need three distinct discovered mirrors; found \${#SELECTED[@]}: \${SELECTED[*]}" >&2
   exit 1
 fi
 
-for HOST in "$DE1_HOST" "$OTHER_HOST"; do
-  MIRROR="${HOST%%.*}"
+header_value() {
+  local key="$1" file="$2"
+  [[ -s "$file" ]] || { echo ""; return; }
+  awk -v wanted="$(printf '%s' "$key" | tr '[:upper:]' '[:lower:]')" '
+    {
+      line=$0
+      sub(/\r$/, "", line)
+      colon=index(line, ":")
+      if (colon > 0) {
+        name=substr(line, 1, colon-1)
+        if (tolower(name) == wanted) {
+          value=substr(line, colon+1)
+          sub(/^[[:space:]]+/, "", value)
+          found=value
+        }
+      }
+    }
+    END { if (found != "") print found }
+  ' "$file"
+}
+
+for HOST in "\${SELECTED[@]}"; do
+  MIRROR="\${HOST%%.*}"
   BASE="https://$HOST"
   PREFIX="$OUTPUT_DIR/$MIRROR"
-  DEFAULT_JSON="$PREFIX.default.stations.json"
-  FULL_JSON="$PREFIX.limit${FULL_LIMIT}.stations.json"
-  DEFAULT_HEADERS="$PREFIX.default.headers.txt"
-  FULL_HEADERS="$PREFIX.full.headers.txt"
-  STATS="$PREFIX.stats.json"
-
+  mkdir -p "$PREFIX"
   echo "===== $HOST ====="
-  set +e
-  DEFAULT_STATUS="$(curl --silent --show-error --location --connect-timeout "$CONNECT_TIMEOUT" --max-time "$REQUEST_TIMEOUT" -A "$USER_AGENT" -D "$DEFAULT_HEADERS" -o "$DEFAULT_JSON" -w '%{http_code}' "$BASE/json/stations" 2>"$PREFIX.default.stderr")"
-  DEFAULT_RC=$?
-  set -e
 
-  set +e
-  FULL_STATUS="$(curl --silent --show-error --location --connect-timeout "$CONNECT_TIMEOUT" --max-time "$REQUEST_TIMEOUT" -A "$USER_AGENT" -D "$FULL_HEADERS" -o "$FULL_JSON" -w '%{http_code}' "$BASE/json/stations?limit=$FULL_LIMIT&offset=0" 2>"$PREFIX.full.stderr")"
-  FULL_RC=$?
-  set -e
+  # Plain endpoint, repeated byte-for-byte to test count and ordering stability.
+  for RUN in 1 2; do
+    set +e
+    curl --silent --show-error --location --connect-timeout "$CONNECT_TIMEOUT" --max-time "$REQUEST_TIMEOUT" \
+      -A "$USER_AGENT" -D "$PREFIX.default$RUN.headers.txt" -o "$PREFIX.default$RUN.json" \
+      -w '%{http_code}' "$BASE/json/stations" > "$PREFIX.default$RUN.status" 2> "$PREFIX.default$RUN.stderr"
+    RC=$?
+    set -e
+    echo "$RC" > "$PREFIX.default$RUN.curl_exit"
+  done
+  DEFAULT_STATUS="$(cat "$PREFIX.default1.status" 2>/dev/null || echo 000)"
+  DEFAULT_ROWS="NA"
+  REPEAT_ROWS="NA"
+  IDENTICAL="false"
+  if jq -e 'type == "array"' "$PREFIX.default1.json" >/dev/null 2>&1; then
+    DEFAULT_ROWS="$(jq 'length' "$PREFIX.default1.json")"
+  fi
+  if jq -e 'type == "array"' "$PREFIX.default2.json" >/dev/null 2>&1; then
+    REPEAT_ROWS="$(jq 'length' "$PREFIX.default2.json")"
+  fi
+  if [[ "$DEFAULT_ROWS" != "NA" && "$REPEAT_ROWS" != "NA" ]] &&
+     cmp -s "$PREFIX.default1.json" "$PREFIX.default2.json"; then
+    IDENTICAL="true"
+  fi
+  sha256sum "$PREFIX.default1.json" "$PREFIX.default2.json" > "$PREFIX.default.sha256" 2>/dev/null || true
 
+  # Explicit large limit tests whether the mirror honours or clamps limit=100000.
   set +e
-  curl --silent --show-error --fail --location --connect-timeout "$CONNECT_TIMEOUT" --max-time "$REQUEST_TIMEOUT" -A "$USER_AGENT" -D "$PREFIX.stats.headers.txt" -o "$STATS" "$BASE/json/stats" 2>"$PREFIX.stats.stderr"
+  curl --silent --show-error --location --connect-timeout "$CONNECT_TIMEOUT" --max-time "$REQUEST_TIMEOUT" \
+    -A "$USER_AGENT" -D "$PREFIX.limit.headers.txt" -o "$PREFIX.limit.json" \
+    -w '%{http_code}' "$BASE/json/stations?limit=$FULL_LIMIT&offset=0" > "$PREFIX.limit.status" 2> "$PREFIX.limit.stderr"
+  LIMIT_RC=$?
+  set -e
+  LIMIT_STATUS="$(cat "$PREFIX.limit.status" 2>/dev/null || echo 000)"
+  LIMIT_ROWS="NA"
+  NORMALIZABLE="NA"
+  DROPPED="NA"
+  if [[ "$LIMIT_RC" -eq 0 ]] && jq -e 'type == "array"' "$PREFIX.limit.json" >/dev/null 2>&1; then
+    LIMIT_ROWS="$(jq 'length' "$PREFIX.limit.json")"
+    NORMALIZABLE="$(jq '[.[] | select((.url_resolved // .url // "") != "" and (.name // "") != "")] | length' "$PREFIX.limit.json")"
+    DROPPED=$((LIMIT_ROWS - NORMALIZABLE))
+  fi
+
+  # Exhaustive offset paging, ordered by stationuuid, until a short/empty page.
+  PAGE_DIR="$PREFIX/pages"
+  mkdir -p "$PAGE_DIR"
+  OFFSET=0
+  PAGE_COUNT=0
+  PAGE_ROWS=0
+  PAGE_COMPLETE="false"
+  while :; do
+    PAGE_FILE="$PAGE_DIR/offset-$OFFSET.json"
+    set +e
+    curl --silent --show-error --location --connect-timeout "$CONNECT_TIMEOUT" --max-time "$REQUEST_TIMEOUT" \
+      -A "$USER_AGENT" -o "$PAGE_FILE" -w '%{http_code}' \
+      "$BASE/json/stations?limit=$PAGE_SIZE&offset=$OFFSET&order=stationuuid&reverse=false" \
+      > "$PAGE_DIR/offset-$OFFSET.status" 2> "$PAGE_DIR/offset-$OFFSET.stderr"
+    PAGE_RC=$?
+    set -e
+    PAGE_STATUS="$(cat "$PAGE_DIR/offset-$OFFSET.status" 2>/dev/null || echo 000)"
+    if [[ "$PAGE_RC" -ne 0 || "$PAGE_STATUS" != "200" ]] || ! jq -e 'type == "array"' "$PAGE_FILE" >/dev/null 2>&1; then
+      echo "ERROR: paging stopped at offset=$OFFSET (curl=$PAGE_RC HTTP=$PAGE_STATUS)" | tee "$PREFIX.paging-error.txt" >&2
+      break
+    fi
+    N="$(jq 'length' "$PAGE_FILE")"
+    PAGE_COUNT=$((PAGE_COUNT + 1))
+    PAGE_ROWS=$((PAGE_ROWS + N))
+    [[ "$N" -lt "$PAGE_SIZE" ]] && { PAGE_COMPLETE="true"; break; }
+    OFFSET=$((OFFSET + PAGE_SIZE))
+    sleep "$PAGE_DELAY"
+  done
+  printf 'page_size=%s\npage_count=%s\npage_rows=%s\npage_complete=%s\n' "$PAGE_SIZE" "$PAGE_COUNT" "$PAGE_ROWS" "$PAGE_COMPLETE" > "$PREFIX.paging-results.txt"
+
+  STATS="$PREFIX.stats.json"
+  set +e
+  curl --silent --show-error --fail --location --connect-timeout "$CONNECT_TIMEOUT" --max-time "$REQUEST_TIMEOUT" \
+    -A "$USER_AGENT" -D "$PREFIX.stats.headers.txt" -o "$STATS" "$BASE/json/stats" 2> "$PREFIX.stats.stderr"
   STATS_RC=$?
   set -e
-
   STATS_STATIONS="NA"
-  if [[ "$STATS_RC" -eq 0 && -s "$STATS" ]]; then
-    STATS_STATIONS="$(jq -r '.stations // "NA"' "$STATS" 2>/dev/null || echo NA)"
-  fi
+  [[ "$STATS_RC" -eq 0 && -s "$STATS" ]] && STATS_STATIONS="$(jq -r '.stations // "NA"' "$STATS" 2>/dev/null || echo NA)"
 
-  DEFAULT_ROWS="NA"
-  if [[ "$DEFAULT_RC" -eq 0 ]] && jq -e 'type == "array"' "$DEFAULT_JSON" >/dev/null 2>&1; then
-    DEFAULT_ROWS="$(jq 'length' "$DEFAULT_JSON")"
-  fi
+  CONTENT_LENGTH="$(header_value 'Content-Length' "$PREFIX.limit.headers.txt")"
+  CONTENT_ENCODING="$(header_value 'Content-Encoding' "$PREFIX.limit.headers.txt")"
+  ETAG="$(header_value 'ETag' "$PREFIX.limit.headers.txt")"
+  LAST_MODIFIED="$(header_value 'Last-Modified' "$PREFIX.limit.headers.txt")"
+  LINK="$(header_value 'Link' "$PREFIX.limit.headers.txt")"
+  HEADER_LINES=0
+  [[ -f "$PREFIX.limit.headers.txt" ]] && HEADER_LINES="$(wc -l < "$PREFIX.limit.headers.txt" | tr -d ' ')"
 
-  if [[ "$FULL_RC" -ne 0 || ! -s "$FULL_JSON" ]] || ! jq -e 'type == "array"' "$FULL_JSON" >/dev/null 2>&1; then
-    echo "ERROR: explicit limit request failed or returned non-array for $HOST (HTTP ${FULL_STATUS:-000})" >&2
-    printf '%s\t%s\t%s\t%s\t%s\n' "$MIRROR" "${FULL_STATUS:-000}" "$STATS_STATIONS" "$DEFAULT_ROWS" "FULL_REQUEST_FAILED" >> "$SUMMARY"
-    continue
-  fi
-
-  FULL_ROWS="$(jq 'length' "$FULL_JSON")"
-  NORMALIZABLE_ROWS="$(jq '[.[] | select((.url_resolved // .url // "") != "" and (.name // "") != "")] | length' "$FULL_JSON")"
-  DROPPED_ROWS=$((FULL_ROWS - NORMALIZABLE_ROWS))
-  DISTINCT_RESOLVED="$(jq '[.[].url_resolved | select(. != null and . != "")] | unique | length' "$FULL_JSON")"
-  DISTINCT_ORIGINAL="$(jq '[.[].url | select(. != null and . != "")] | unique | length' "$FULL_JSON")"
-  STATIONS_BYTES="$(wc -c < "$FULL_JSON" | tr -d ' ')"
-
-  header_value() {
-    local header="$1" file="$2"
-    awk -v key="$header" 'BEGIN{IGNORECASE=1} tolower($0) ~ "^" tolower(key) ":" {sub(/\r$/, ""); sub(/^[^:]*:[[:space:]]*/, ""); value=$0} END{print value}' "$file"
-  }
-  CONTENT_LENGTH="$(header_value 'Content-Length' "$FULL_HEADERS")"
-  CONTENT_ENCODING="$(header_value 'Content-Encoding' "$FULL_HEADERS")"
-  ETAG="$(header_value 'ETag' "$FULL_HEADERS")"
-  LAST_MODIFIED="$(header_value 'Last-Modified' "$FULL_HEADERS")"
-  LINK="$(header_value 'Link' "$FULL_HEADERS")"
-
-  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
-    "$MIRROR" "$FULL_STATUS" "$STATS_STATIONS" "$DEFAULT_ROWS" "$FULL_ROWS" \
-    "$NORMALIZABLE_ROWS" "$DROPPED_ROWS" "$DISTINCT_RESOLVED" "$DISTINCT_ORIGINAL" \
-    "$STATIONS_BYTES" "${CONTENT_LENGTH:-NA}" "${CONTENT_ENCODING:-NA}" \
-    "${ETAG:-NA}" "${LAST_MODIFIED:-NA}" "${LINK:-NA}" >> "$SUMMARY"
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+    "$MIRROR" "$LIMIT_STATUS" "$STATS_STATIONS" "$DEFAULT_ROWS" "$REPEAT_ROWS" "$IDENTICAL" \
+    "$LIMIT_ROWS" "$PAGE_ROWS" "$PAGE_COUNT" "$PAGE_COMPLETE" "$NORMALIZABLE" "$DROPPED" \
+    "\${CONTENT_LENGTH:-NA}" "\${CONTENT_ENCODING:-NA}" "\${ETAG:-NA}" "\${LAST_MODIFIED:-NA}" "\${LINK:-NA}" >> "$SUMMARY"
 
   cat > "$PREFIX.results.txt" <<EOF
 host=$HOST
-request_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-default_http_status=${DEFAULT_STATUS:-000}
-default_curl_exit=$DEFAULT_RC
+default_http_status=$DEFAULT_STATUS
 default_rows=$DEFAULT_ROWS
+repeat_http_status=$(cat "$PREFIX.default2.status" 2>/dev/null || echo 000)
+repeat_rows=$REPEAT_ROWS
+default_responses_byte_identical=$IDENTICAL
+default_response_sha256:
+$(cat "$PREFIX.default.sha256" 2>/dev/null || true)
 explicit_limit=$FULL_LIMIT
-explicit_limit_http_status=${FULL_STATUS:-000}
-explicit_limit_curl_exit=$FULL_RC
+explicit_limit_http_status=$LIMIT_STATUS
+explicit_limit_rows=$LIMIT_ROWS
 stats_stations=$STATS_STATIONS
-explicit_limit_rows=$FULL_ROWS
-normalizable_rows=$NORMALIZABLE_ROWS
-dropped_rows=$DROPPED_ROWS
-distinct_resolved_urls=$DISTINCT_RESOLVED
-distinct_original_urls=$DISTINCT_ORIGINAL
-explicit_response_bytes=$STATIONS_BYTES
-content_length=${CONTENT_LENGTH:-NA}
-content_encoding=${CONTENT_ENCODING:-NA}
-etag=${ETAG:-NA}
-last_modified=${LAST_MODIFIED:-NA}
-link=${LINK:-NA}
+page_size=$PAGE_SIZE
+page_count=$PAGE_COUNT
+page_rows=$PAGE_ROWS
+page_complete=$PAGE_COMPLETE
+normalizable_rows=$NORMALIZABLE
+dropped_rows=$DROPPED
+limit_header_file=$PREFIX.limit.headers.txt
+captured_header_lines=$HEADER_LINES
+content_length=\${CONTENT_LENGTH:-NA}
+content_encoding=\${CONTENT_ENCODING:-NA}
+etag=\${ETAG:-NA}
+last_modified=\${LAST_MODIFIED:-NA}
+link=\${LINK:-NA}
 EOF
 
-  echo "Default endpoint rows: $DEFAULT_ROWS (HTTP ${DEFAULT_STATUS:-000})"
-  echo "Explicit limit rows:   $FULL_ROWS (HTTP $FULL_STATUS; limit=$FULL_LIMIT)"
-  echo "Stats stations:        $STATS_STATIONS"
-  echo "Normalizable rows:     $NORMALIZABLE_ROWS"
-  echo "Dropped rows:          $DROPPED_ROWS"
-  echo "Distinct resolved:     $DISTINCT_RESOLVED"
-  echo "Distinct original:     $DISTINCT_ORIGINAL"
-  echo "Response bytes:        $STATIONS_BYTES"
-  echo "Headers:               $FULL_HEADERS"
-  echo
+  echo "Default rows: $DEFAULT_ROWS; repeat rows: $REPEAT_ROWS; byte-identical: $IDENTICAL"
+  echo "limit=$FULL_LIMIT rows: $LIMIT_ROWS; paged rows: $PAGE_ROWS in $PAGE_COUNT pages (complete=$PAGE_COMPLETE)"
+  echo "stats stations: $STATS_STATIONS; captured header lines: $HEADER_LINES"
 done
 
 echo "===== SUMMARY ====="
