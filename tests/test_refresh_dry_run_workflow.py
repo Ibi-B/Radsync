@@ -81,6 +81,38 @@ class RefreshDryRunWorkflowTests(unittest.TestCase):
         self.assertNotIn('"previousStreamUrls"', self.active)
         self.assertNotIn('"currentStreamUrls"', self.active)
 
+    def test_pair_matcher_is_opt_in_and_off_by_default(self):
+        self.assertRegex(self.active, r"run_pair_matcher:\n(?:\s+.*\n)*?\s+type: boolean\n\s+default: false")
+        block = self.active.split("id: continuity", 1)[1].split("run:", 1)[0]
+        self.assertIn("inputs.run_pair_matcher == true", block)
+
+    def test_provider_summary_is_non_blocking_and_strips_urls(self):
+        name = "name: Summarize provider refresh report"
+        self.assertIn(name, self.active)
+        block = self.active.split(name, 1)[1].split("\n      - name:", 1)[0]
+        self.assertIn("continue-on-error: true", block)
+        self.assertIn("[url removed]", block)
+        self.assertNotIn("secrets.", block)
+
+    def test_multi_holder_detail_is_reported(self):
+        for key in (
+            "multiHolderSameNameDetailBySource", "holderCountDistribution",
+            "holderUuidKind", "urlStillPublishedHolderMixBySource",
+        ):
+            self.assertIn(key, self.active)
+
+    def test_workflow_is_valid_yaml_with_unique_step_ids(self):
+        try:
+            import yaml
+        except ImportError:
+            self.skipTest("PyYAML is not installed")
+        data = yaml.safe_load(self.raw)
+        steps = data["jobs"]["dry-run"]["steps"]
+        ids = [step["id"] for step in steps if step.get("id")]
+        self.assertEqual(len(ids), len(set(ids)))
+        for required in ("set_check", "continuity", "provider_summary"):
+            self.assertIn(required, ids)
+
 
 if __name__ == "__main__":
     unittest.main()
