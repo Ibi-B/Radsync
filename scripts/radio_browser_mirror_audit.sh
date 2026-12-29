@@ -2,11 +2,11 @@
 # Read-only Radio Browser mirror audit. Requires bash, curl, jq.
 set -Eeuo pipefail
 
-USER_AGENT="\${USER_AGENT:-Radsync/1.0}"
-OUTPUT_DIR="\${OUTPUT_DIR:-radio-browser-audit-$(date -u +%Y%m%dT%H%M%SZ)}"
-REQUEST_TIMEOUT="\${REQUEST_TIMEOUT:-300}"
-CONNECT_TIMEOUT="\${CONNECT_TIMEOUT:-20}"
-FULL_LIMIT="\${FULL_LIMIT:-100000}"
+USER_AGENT="${USER_AGENT:-Radsync/1.0}"
+OUTPUT_DIR="${OUTPUT_DIR:-radio-browser-audit-$(date -u +%Y%m%dT%H%M%SZ)}"
+REQUEST_TIMEOUT="${REQUEST_TIMEOUT:-300}"
+CONNECT_TIMEOUT="${CONNECT_TIMEOUT:-20}"
+FULL_LIMIT="${FULL_LIMIT:-100000}"
 
 command -v curl >/dev/null 2>&1 || { echo "ERROR: curl is required" >&2; exit 1; }
 command -v jq >/dev/null 2>&1 || { echo "ERROR: jq is required" >&2; exit 1; }
@@ -27,11 +27,11 @@ if [[ -z "$OTHER_HOST" ]]; then
 fi
 
 for HOST in "$DE1_HOST" "$OTHER_HOST"; do
-  MIRROR="\${HOST%%.*}"
+  MIRROR="${HOST%%.*}"
   BASE="https://$HOST"
   PREFIX="$OUTPUT_DIR/$MIRROR"
   DEFAULT_JSON="$PREFIX.default.stations.json"
-  FULL_JSON="$PREFIX.limit\${FULL_LIMIT}.stations.json"
+  FULL_JSON="$PREFIX.limit${FULL_LIMIT}.stations.json"
   DEFAULT_HEADERS="$PREFIX.default.headers.txt"
   FULL_HEADERS="$PREFIX.full.headers.txt"
   STATS="$PREFIX.stats.json"
@@ -63,8 +63,8 @@ for HOST in "$DE1_HOST" "$OTHER_HOST"; do
   fi
 
   if [[ "$FULL_RC" -ne 0 || ! -s "$FULL_JSON" ]] || ! jq -e 'type == "array"' "$FULL_JSON" >/dev/null 2>&1; then
-    echo "ERROR: explicit limit request failed or returned non-array for $HOST (HTTP \${FULL_STATUS:-000})" >&2
-    printf '%s\t%s\t%s\t%s\t%s\n' "$MIRROR" "\${FULL_STATUS:-000}" "$STATS_STATIONS" "$DEFAULT_ROWS" "FULL_REQUEST_FAILED" >> "$SUMMARY"
+    echo "ERROR: explicit limit request failed or returned non-array for $HOST (HTTP ${FULL_STATUS:-000})" >&2
+    printf '%s\t%s\t%s\t%s\t%s\n' "$MIRROR" "${FULL_STATUS:-000}" "$STATS_STATIONS" "$DEFAULT_ROWS" "FULL_REQUEST_FAILED" >> "$SUMMARY"
     continue
   fi
 
@@ -88,17 +88,17 @@ for HOST in "$DE1_HOST" "$OTHER_HOST"; do
   printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
     "$MIRROR" "$FULL_STATUS" "$STATS_STATIONS" "$DEFAULT_ROWS" "$FULL_ROWS" \
     "$NORMALIZABLE_ROWS" "$DROPPED_ROWS" "$DISTINCT_RESOLVED" "$DISTINCT_ORIGINAL" \
-    "$STATIONS_BYTES" "\${CONTENT_LENGTH:-NA}" "\${CONTENT_ENCODING:-NA}" \
-    "\${ETAG:-NA}" "\${LAST_MODIFIED:-NA}" "\${LINK:-NA}" >> "$SUMMARY"
+    "$STATIONS_BYTES" "${CONTENT_LENGTH:-NA}" "${CONTENT_ENCODING:-NA}" \
+    "${ETAG:-NA}" "${LAST_MODIFIED:-NA}" "${LINK:-NA}" >> "$SUMMARY"
 
   cat > "$PREFIX.results.txt" <<EOF
 host=$HOST
 request_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-default_http_status=\${DEFAULT_STATUS:-000}
+default_http_status=${DEFAULT_STATUS:-000}
 default_curl_exit=$DEFAULT_RC
 default_rows=$DEFAULT_ROWS
 explicit_limit=$FULL_LIMIT
-explicit_limit_http_status=\${FULL_STATUS:-000}
+explicit_limit_http_status=${FULL_STATUS:-000}
 explicit_limit_curl_exit=$FULL_RC
 stats_stations=$STATS_STATIONS
 explicit_limit_rows=$FULL_ROWS
@@ -107,14 +107,14 @@ dropped_rows=$DROPPED_ROWS
 distinct_resolved_urls=$DISTINCT_RESOLVED
 distinct_original_urls=$DISTINCT_ORIGINAL
 explicit_response_bytes=$STATIONS_BYTES
-content_length=\${CONTENT_LENGTH:-NA}
-content_encoding=\${CONTENT_ENCODING:-NA}
-etag=\${ETAG:-NA}
-last_modified=\${LAST_MODIFIED:-NA}
-link=\${LINK:-NA}
+content_length=${CONTENT_LENGTH:-NA}
+content_encoding=${CONTENT_ENCODING:-NA}
+etag=${ETAG:-NA}
+last_modified=${LAST_MODIFIED:-NA}
+link=${LINK:-NA}
 EOF
 
-  echo "Default endpoint rows: $DEFAULT_ROWS (HTTP \${DEFAULT_STATUS:-000})"
+  echo "Default endpoint rows: $DEFAULT_ROWS (HTTP ${DEFAULT_STATUS:-000})"
   echo "Explicit limit rows:   $FULL_ROWS (HTTP $FULL_STATUS; limit=$FULL_LIMIT)"
   echo "Stats stations:        $STATS_STATIONS"
   echo "Normalizable rows:     $NORMALIZABLE_ROWS"
