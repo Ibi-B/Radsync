@@ -161,6 +161,9 @@ jobs:
                       value = "; ".join(str(item) for item in value[:2])
                   return re.sub(r"https?://\S+", "[url removed]", str(value))[:200]
 
+              def whole(value):
+                  return isinstance(value, int) and not isinstance(value, bool)
+
               entries = list(walk(report))
               out.append("")
               out.append("| Provider | Status | Snapshot | Stations | Playlist refresh counts | Legacy-incomplete mentions |")
@@ -168,14 +171,15 @@ jobs:
               problems = []
               for key, node in entries:
                   label = next((str(node[k]) for k in ("source", "sourceId", "id", "name", "provider", "label") if node.get(k)), key or "?")
-                  stations = next((node[k] for k in ("stationCount", "stations", "count") if isinstance(node.get(k), int)), "")
                   refresh = node.get("playlistRefresh") if isinstance(node.get("playlistRefresh"), dict) else {}
-                  counts = ", ".join(f"{k}={v}" for k, v in sorted(refresh.items()) if isinstance(v, int) and not isinstance(v, bool))
+                  stations = node["stationCount"] if whole(node.get("stationCount")) else refresh.get("recordsProduced", "")
+                  snapshot = node.get("snapshotStatus") or node.get("snapshot") or ""
+                  counts = ", ".join(f"{k}={v}" for k, v in sorted(refresh.items()) if whole(v))
                   legacy = json.dumps(node).count("legacy-incomplete-provenance")
-                  out.append(f"| {label} | {node.get('status', '')} | {node.get('snapshotStatus', '')} | {stations} | {counts} | {legacy} |")
+                  out.append(f"| {label} | {node.get('status', '')} | {snapshot} | {stations} | {counts} | {legacy} |")
                   if str(node.get("status", "")).lower() not in ("ok", "success", "fresh", "refreshed"):
                       error = next((node[k] for k in ("error", "errors", "message", "reason") if node.get(k)), "")
-                      problems.append(f"- {label}: status {node.get('status', '')}, snapshot {node.get('snapshotStatus', '')}" + (f", {clean(error)}" if error else ""))
+                      problems.append(f"- {label}: status {node.get('status', '')}, snapshot {snapshot}" + (f", {clean(error)}" if error else ""))
               if not entries:
                   out.append("| (no provider entries recognised in the report) | | | | | |")
               out.append("")
