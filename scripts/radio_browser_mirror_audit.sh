@@ -105,7 +105,8 @@ for HOST in "${SELECTED[@]}"; do
   DROPPED="NA"
   if [[ "$LIMIT_RC" -eq 0 ]] && jq -e 'type == "array"' "$PREFIX.limit.json" >/dev/null 2>&1; then
     LIMIT_ROWS="$(jq 'length' "$PREFIX.limit.json")"
-    NORMALIZABLE="$(jq 'def trim: gsub("^\\\\s+|\\\\s+$"; ""); [.[] | select(((.name // "") | trim) != "" and ((((.url_resolved // "") | trim) != "") or (((.url // "") | trim) != "")))] | length' "$PREFIX.limit.json")"
+    LOADER='(if ((.url_resolved // "") | gsub("^\\s+|\\s+$";"")) != "" then .url_resolved else (.url // "") end)'
+    NORMALIZABLE="$(jq "def trim: gsub(\"^\\\\s+|\\\\s+$\"; \"\"); def loader_url: $LOADER; [.[] | select(((.name // \"\") | trim) != \"\" and ((loader_url | trim) != \"\"))] | length" "$PREFIX.limit.json")"
     DROPPED=$((LIMIT_ROWS - NORMALIZABLE))
   fi
 
@@ -170,7 +171,7 @@ for HOST in "${SELECTED[@]}"; do
       add as $r | {
         rows: ($r | length),
         distinct_uuids: ([$r[].stationuuid] | unique | length),
-        loader_normalizable: ([$r[] | select(((.name // "") | trim) != "" and ((((.url_resolved // "") | trim) != "") or (((.url // "") | trim) != "")))] | length),
+        loader_normalizable: ([$r[] | select(((.name // "") | trim) != "" and (((if ((.url_resolved // "") | trim) != "" then .url_resolved else (.url // "") end) | trim) != ""))] | length),
         distinct_resolved: ([$r[] | select(((.url_resolved // "") | trim) != "") | .url_resolved] | unique | length),
         resolved_keys_with_dups: ([$r[] | select(((.url_resolved // "") | trim) != "") | .url_resolved] | group_by(.) | map(select(length > 1)) | length),
         distinct_original: ([$r[] | select(((.url // "") | trim) != "") | .url] | unique | length),
