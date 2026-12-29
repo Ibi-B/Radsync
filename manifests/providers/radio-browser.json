@@ -3,31 +3,45 @@
   "layoutVersion": 2,
   "format": "radsync-jsonl-zstd-v1",
   "source": "radio-browser",
-  "objectKey": "radsync/state/current/radio-browser/52618596185-814c71ccfd04/sha256/6d90cf4996192a81356676b0b57c137f73332b5290a3076e04648e29bf0c3e55/active.jsonl.zst",
-  "sha256": "6d90cf4996192a81356676b0b57c137f73332b5290a3076e04648e29bf0c3e55",
-  "compressedBytes": 186865,
+  "objectKey": "radsync/state/current/radio-browser/52619395030-51009755b73e/sha256/a94ab485c957a50b81c71bdbf6b086cf5a4cad2999a417db610a57fdf9e51adf/active.jsonl.zst",
+  "sha256": "a94ab485c957a50b81c71bdbf6b086cf5a4cad2999a417db610a57fdf9e51adf",
+  "compressedBytes": 186801,
   "stationCount": 998,
   "streamCount": 998,
-  "snapshotUpdatedAt": "2026-12-29T21:35:58.440114+00:00",
+  "snapshotUpdatedAt": "2026-12-29T21:46:44.691853+00:00",
   "anomalyBounds": {
     "minStationCount": 800,
     "maxStationDropRatio": 0.1,
     "minStreamCount": 800,
     "maxStreamDropRatio": 0.15
   },
-  "verifiedAt": "2026-12-29T21:43:12.222039+00:00",
+  "verifiedAt": "2026-12-29T21:52:18.176613+00:00",
   "previous": {
-    "objectKey": "radsync/state/previous/radio-browser/52618596185-814c71ccfd04/sha256/4bbe0f9e248e56971d98aa9d9e5379716a3c001e1db0f8a5c0a7fb0af5e4c699/previous.jsonl.zst",
-    "sha256": "4bbe0f9e248e56971d98aa9d9e5379716a3c001e1db0f8a5c0a7fb0af5e4c699",
-    "compressedBytes": 187428,
+    "objectKey": "radsync/state/previous/radio-browser/52619395030-51009755b73e/sha256/6d90cf4996192a81356676b0b57c137f73332b5290a3076e04648e29bf0c3e55/previous.jsonl.zst",
+    "sha256": "6d90cf4996192a81356676b0b57c137f73332b5290a3076e04648e29bf0c3e55",
+    "compressedBytes": 186865,
     "stationCount": 998,
     "streamCount": 998,
-    "snapshotUpdatedAt": "2026-12-29T12:47:55.108000+00:00",
+    "snapshotUpdatedAt": "2026-12-29T21:35:58.440114+00:00",
     "anomalyBounds": {
       "maxStationDropRatio": 0.1,
       "maxStreamDropRatio": 0.15,
       "minStationCount": 800,
       "minStreamCount": 800
     }
-  }
+  },
+  "rotationCleanup": [
+    {
+      "deleteKey": "radsync/state/current/radio-browser/52618596185-814c71ccfd04/sha256/6d90cf4996192a81356676b0b57c137f73332b5290a3076e04648e29bf0c3e55/active.jsonl.zst",
+      "replacementKey": "radsync/state/previous/radio-browser/52619395030-51009755b73e/sha256/6d90cf4996192a81356676b0b57c137f73332b5290a3076e04648e29bf0c3e55/previous.jsonl.zst",
+      "replacementRole": "previous",
+      "sha256": "6d90cf4996192a81356676b0b57c137f73332b5290a3076e04648e29bf0c3e55"
+    },
+    {
+      "deleteKey": "radsync/state/previous/radio-browser/52618596185-814c71ccfd04/sha256/4bbe0f9e248e56971d98aa9d9e5379716a3c001e1db0f8a5c0a7fb0af5e4c699/previous.jsonl.zst",
+      "replacementKey": "radsync/state/archive/radio-browser/2026-12-29T21-50-01Z-52619395030-51009755b73e-4bbe0f9e248e56971d98aa9d9e5379716a3c001e1db0f8a5c0a7fb0af5e4c699.jsonl.zst",
+      "replacementRole": "archive",
+      "sha256": "4bbe0f9e248e56971d98aa9d9e5379716a3c001e1db0f8a5c0a7fb0af5e4c699"
+    }
+  ]
 }
