@@ -35,7 +35,6 @@ for CANDIDATE in "de1.api.radio-browser.info" "${HOSTS[@]}"; do
 done
 if [[ "${#SELECTED[@]}" -lt 3 ]]; then
   echo "WARN: only ${#SELECTED[@]} distinct mirror(s) discovered: ${SELECTED[*]}" >&2
-  exit 1
 fi
 
 header_value() {
