@@ -155,13 +155,25 @@ jobs:
               }
 
 
+          def name_key(station):
+              return str(station.get("name") or "").strip().casefold()
+
+
           previous_by_id = {item["stationUuid"]: item for item in previous if item.get("stationUuid")}
-          current_ids = {item["stationUuid"] for item in current if item.get("stationUuid")}
-          current_urls = set()
-          for station in current:
-              current_urls |= stream_urls(station)
+          current_by_id = {item["stationUuid"]: item for item in current if item.get("stationUuid")}
+          url_holders = {}
+          for station_id, station in current_by_id.items():
+              for url in stream_urls(station):
+                  url_holders.setdefault(url, set()).add(station_id)
+          current_urls = set(url_holders)
+          previous_urls = set()
+          for item in previous_by_id.values():
+              previous_urls |= stream_urls(item)
+          previous_url_entries = sum(len(stream_urls(item)) for item in previous_by_id.values())
+          current_url_entries = sum(len(stream_urls(item)) for item in current_by_id.values())
 
           previous_ids = set(previous_by_id)
+          current_ids = set(current_by_id)
           retained = previous_ids & current_ids
           not_retained = previous_ids - current_ids
           added = current_ids - previous_ids
@@ -170,7 +182,6 @@ jobs:
               if stream_urls(previous_by_id[station_id]) & current_urls
           }
           all_urls_gone = not_retained - url_still_published
-          previous_url_count = sum(len(stream_urls(item)) for item in previous_by_id.values())
 
 
           def by_source(ids):
@@ -181,6 +192,32 @@ jobs:
               return dict(sorted(counter.items()))
 
 
+          categories = {
+              "singleHolderSameNameNewUuid": set(),
+              "singleHolderSameNameExistingUuid": set(),
+              "singleHolderDifferentName": set(),
+              "multipleHoldersWithSameName": set(),
+              "multipleHoldersNoSameName": set(),
+          }
+          for station_id in url_still_published:
+              previous_station = previous_by_id[station_id]
+              holders = set()
+              for url in stream_urls(previous_station):
+                  holders |= url_holders.get(url, set())
+              key = name_key(previous_station)
+              same_name = {holder for holder in holders if name_key(current_by_id[holder]) == key}
+              if len(holders) == 1:
+                  holder = next(iter(holders))
+                  if same_name:
+                      category = "singleHolderSameNameNewUuid" if holder in added else "singleHolderSameNameExistingUuid"
+                  else:
+                      category = "singleHolderDifferentName"
+              elif same_name:
+                  category = "multipleHoldersWithSameName"
+              else:
+                  category = "multipleHoldersNoSameName"
+              categories[category].add(station_id)
+
           total = len(previous_ids)
           result = {
               "previousStations": total,
@@ -190,8 +227,10 @@ jobs:
               "notRetained": len(not_retained),
               "added": len(added),
               "notRetainedShare": round(len(not_retained) / total, 4) if total else None,
-              "previousStreamUrls": previous_url_count,
-              "currentStreamUrls": len(current_urls),
+              "previousDistinctStreamUrls": len(previous_urls),
+              "currentDistinctStreamUrls": len(current_urls),
+              "previousStreamUrlEntries": previous_url_entries,
+              "currentStreamUrlEntries": current_url_entries,
               "notRetainedWithUrlStillPublished": len(url_still_published),
               "notRetainedWithAllUrlsGone": len(all_urls_gone),
               "allUrlsGoneShare": round(len(all_urls_gone) / total, 4) if total else None,
@@ -199,7 +238,10 @@ jobs:
               "notRetainedBySource": by_source(not_retained),
               "urlStillPublishedBySource": by_source(url_still_published),
               "allUrlsGoneBySource": by_source(all_urls_gone),
-              "urlCheckReliable": previous_url_count > 0 and len(current_urls) > 0,
+              "urlNameBreakdown": {name: len(ids) for name, ids in categories.items()},
+              "urlNameBreakdownTotal": sum(len(ids) for ids in categories.values()),
+              "urlNameBreakdownBySource": {name: by_source(ids) for name, ids in categories.items()},
+              "urlCheckReliable": len(previous_urls) > 0 and len(current_urls) > 0,
           }
           Path("continuity").mkdir(exist_ok=True)
           Path("continuity/set-check.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
