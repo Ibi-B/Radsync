@@ -11,6 +11,28 @@ from sources.normalize import as_records
 
 MIN_PLAYLIST_COVERAGE = 0.80
 
+# Per-repository, per-file exemptions. Each entry was inspected upstream and
+# found to contain only the "#EXTM3U" header. Keys are "owner/repository" as
+# derived from the raw base URL; values are exact playlist paths. No patterns.
+VALID_EMPTY_PLAYLIST_ALLOWLIST = {
+    "iprd-org/IPRD": frozenset({
+        "streams/aq/aq.m3u",
+        "streams/io/io.m3u",
+        "streams/kp/kp.m3u",
+    }),
+}
+
+
+def _is_header_only_m3u(text):
+    """True only when the body is exactly the #EXTM3U header and blank lines."""
+    lines = [line.strip() for line in str(text).lstrip("\ufeff").splitlines()]
+    return [line for line in lines if line] == ["#EXTM3U"]
+
+
+def _is_allowlisted_valid_empty(repository_path, path, text):
+    allowed_paths = VALID_EMPTY_PLAYLIST_ALLOWLIST.get(repository_path, frozenset())
+    return path in allowed_paths and _is_header_only_m3u(text)
+
 
 async def fetch_repository_playlists(
     session: aiohttp.ClientSession,
@@ -145,9 +167,18 @@ async def fetch_repository_playlists(
                 records.append(record)
 
         if not records:
-            # A syntactically processed file with no usable named stream records
-            # is a parse success, but not proof of an intentional empty playlist.
-            # Keep last-good records until an upstream-specific empty marker exists.
+            # An allowlisted file whose body is exactly the #EXTM3U header is a
+            # documented intentional empty playlist. Any other file with no
+            # usable records is not proof of intentional emptiness: keep its
+            # last-good records.
+            if _is_allowlisted_valid_empty(repository_path, path, text):
+                metrics["validEmpty"] += 1
+                metrics["validEmptyPlaylists"].append({
+                    "path": path,
+                    "classification": "valid-empty",
+                    "reason": "Allowlisted playlist contains only the #EXTM3U header",
+                })
+                continue
             metrics["skipped"] += 1
             metrics["parsedWithoutUsableRecords"] += 1
             metrics["skippedPlaylists"].append({
