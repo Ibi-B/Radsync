@@ -66,6 +66,21 @@ class RefreshDryRunWorkflowTests(unittest.TestCase):
         self.assertIn("continuity/set-check.json", self.active)
         self.assertIn("continuity/matcher-check.json", self.active)
 
+    def test_url_name_breakdown_uses_exact_keys_only(self):
+        self.assertIn("urlNameBreakdown", self.active)
+        self.assertIn(".casefold()", self.active)
+        for fuzzy in ("difflib", "fuzz", "levenshtein", "SequenceMatcher"):
+            self.assertNotIn(fuzzy, self.active, fuzzy)
+
+    def test_url_counts_distinguish_distinct_urls_from_entries(self):
+        for key in (
+            "previousDistinctStreamUrls", "currentDistinctStreamUrls",
+            "previousStreamUrlEntries", "currentStreamUrlEntries",
+        ):
+            self.assertIn(key, self.active)
+        self.assertNotIn('"previousStreamUrls"', self.active)
+        self.assertNotIn('"currentStreamUrls"', self.active)
+
 
 if __name__ == "__main__":
     unittest.main()
