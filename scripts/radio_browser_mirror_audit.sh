@@ -34,7 +34,7 @@ for CANDIDATE in "de1.api.radio-browser.info" "${HOSTS[@]}"; do
   [[ "${#SELECTED[@]}" -ge 3 ]] && break
 done
 if [[ "${#SELECTED[@]}" -lt 3 ]]; then
-  echo "ERROR: Need three distinct discovered mirrors; found ${#SELECTED[@]}: ${SELECTED[*]}" >&2
+  echo "WARN: only ${#SELECTED[@]} distinct mirror(s) discovered: ${SELECTED[*]}" >&2
   exit 1
 fi
 
@@ -59,6 +59,7 @@ header_value() {
   ' "$file"
 }
 
+echo "Mirrors selected: ${SELECTED[*]}"
 for HOST in "${SELECTED[@]}"; do
   MIRROR="${HOST%%.*}"
   BASE="https://$HOST"
