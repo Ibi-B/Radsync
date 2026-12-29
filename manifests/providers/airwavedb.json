@@ -29,19 +29,5 @@
       "minStationCount": 50000,
       "minStreamCount": 52000
     }
-  },
-  "rotationCleanup": [
-    {
-      "deleteKey": "radsync/state/current/airwavedb/52623708434-384656ce7e0f/sha256/80a3d6a4d1e2b76ba100aa4fa662f17552763afe3f7ff1e060369911f8cad7f3/active.jsonl.zst",
-      "replacementKey": "radsync/state/previous/airwavedb/52625314797-1f4d5b12d695/sha256/80a3d6a4d1e2b76ba100aa4fa662f17552763afe3f7ff1e060369911f8cad7f3/previous.jsonl.zst",
-      "replacementRole": "previous",
-      "sha256": "80a3d6a4d1e2b76ba100aa4fa662f17552763afe3f7ff1e060369911f8cad7f3"
-    },
-    {
-      "deleteKey": "radsync/state/previous/airwavedb/52623708434-384656ce7e0f/sha256/748658e2abc607285ef01c0dbdecaaab731ca5f5cecb4fe2eec790f0c13a0b2f/previous.jsonl.zst",
-      "replacementKey": "radsync/state/archive/airwavedb/2026-12-29T22-23-56Z-52625314797-1f4d5b12d695-748658e2abc607285ef01c0dbdecaaab731ca5f5cecb4fe2eec790f0c13a0b2f.jsonl.zst",
-      "replacementRole": "archive",
-      "sha256": "748658e2abc607285ef01c0dbdecaaab731ca5f5cecb4fe2eec790f0c13a0b2f"
-    }
-  ]
+  }
 }
