@@ -31,19 +31,5 @@
       "minStationCount": 30000,
       "minStreamCount": 30000
     }
-  },
-  "rotationCleanup": [
-    {
-      "deleteKey": "radsync/state/current/alon-drilich/52523642184-a1784d4c8fd8/sha256/5945d1f16bb9e24fd0c8adba0c8150f43ea91853cdbd1f0cf32dd84d4dde1920/active.jsonl.zst",
-      "replacementKey": "radsync/state/previous/alon-drilich/52618596185-814c71ccfd04/sha256/5945d1f16bb9e24fd0c8adba0c8150f43ea91853cdbd1f0cf32dd84d4dde1920/previous.jsonl.zst",
-      "replacementRole": "previous",
-      "sha256": "5945d1f16bb9e24fd0c8adba0c8150f43ea91853cdbd1f0cf32dd84d4dde1920"
-    },
-    {
-      "deleteKey": "radsync/state/previous/alon-drilich/52523642184-a1784d4c8fd8/sha256/7a687108539ba5736032f9477f2e0e6e80830c5338af80eccb52d14c65b4f0c1/previous.jsonl.zst",
-      "replacementKey": "radsync/state/archive/alon-drilich/2026-12-29T21-40-22Z-52618596185-814c71ccfd04-7a687108539ba5736032f9477f2e0e6e80830c5338af80eccb52d14c65b4f0c1.jsonl.zst",
-      "replacementRole": "archive",
-      "sha256": "7a687108539ba5736032f9477f2e0e6e80830c5338af80eccb52d14c65b4f0c1"
-    }
-  ]
+  }
 }
