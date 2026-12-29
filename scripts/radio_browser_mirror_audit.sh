@@ -2,13 +2,13 @@
 # Read-only Radio Browser mirror audit. Requires bash, curl, jq, sha256sum.
 set -Eeuo pipefail
 
-USER_AGENT="\${USER_AGENT:-Radsync/1.0}"
-OUTPUT_DIR="\${OUTPUT_DIR:-radio-browser-audit-$(date -u +%Y%m%dT%H%M%SZ)}"
-REQUEST_TIMEOUT="\${REQUEST_TIMEOUT:-300}"
-CONNECT_TIMEOUT="\${CONNECT_TIMEOUT:-20}"
-FULL_LIMIT="\${FULL_LIMIT:-100000}"
-PAGE_SIZE="\${PAGE_SIZE:-1000}"
-PAGE_DELAY="\${PAGE_DELAY:-0.25}"
+USER_AGENT="${USER_AGENT:-Radsync/1.0}"
+OUTPUT_DIR="${OUTPUT_DIR:-radio-browser-audit-$(date -u +%Y%m%dT%H%M%SZ)}"
+REQUEST_TIMEOUT="${REQUEST_TIMEOUT:-300}"
+CONNECT_TIMEOUT="${CONNECT_TIMEOUT:-20}"
+FULL_LIMIT="${FULL_LIMIT:-100000}"
+PAGE_SIZE="${PAGE_SIZE:-1000}"
+PAGE_DELAY="${PAGE_DELAY:-0.25}"
 
 command -v curl >/dev/null 2>&1 || { echo "ERROR: curl is required" >&2; exit 1; }
 command -v jq >/dev/null 2>&1 || { echo "ERROR: jq is required" >&2; exit 1; }
@@ -24,17 +24,17 @@ curl --fail --silent --show-error --location --connect-timeout "$CONNECT_TIMEOUT
 # .name is already a fully-qualified hostname; never append the API suffix.
 mapfile -t HOSTS < <(jq -r '[.[]? | .name // empty] | unique | .[]' "$SERVERS")
 SELECTED=()
-for CANDIDATE in "de1.api.radio-browser.info" "\${HOSTS[@]}"; do
+for CANDIDATE in "de1.api.radio-browser.info" "${HOSTS[@]}"; do
   [[ -n "$CANDIDATE" ]] || continue
   FOUND=0
-  for EXISTING in "\${SELECTED[@]}"; do [[ "$EXISTING" == "$CANDIDATE" ]] && FOUND=1; done
+  for EXISTING in "${SELECTED[@]}"; do [[ "$EXISTING" == "$CANDIDATE" ]] && FOUND=1; done
   if [[ "$FOUND" -eq 0 ]]; then
     SELECTED+=("$CANDIDATE")
   fi
-  [[ "\${#SELECTED[@]}" -ge 3 ]] && break
+  [[ "${#SELECTED[@]}" -ge 3 ]] && break
 done
-if [[ "\${#SELECTED[@]}" -lt 3 ]]; then
-  echo "ERROR: Need three distinct discovered mirrors; found \${#SELECTED[@]}: \${SELECTED[*]}" >&2
+if [[ "${#SELECTED[@]}" -lt 3 ]]; then
+  echo "ERROR: Need three distinct discovered mirrors; found ${#SELECTED[@]}: ${SELECTED[*]}" >&2
   exit 1
 fi
 
@@ -59,8 +59,8 @@ header_value() {
   ' "$file"
 }
 
-for HOST in "\${SELECTED[@]}"; do
-  MIRROR="\${HOST%%.*}"
+for HOST in "${SELECTED[@]}"; do
+  MIRROR="${HOST%%.*}"
   BASE="https://$HOST"
   PREFIX="$OUTPUT_DIR/$MIRROR"
   mkdir -p "$PREFIX"
@@ -159,7 +159,7 @@ for HOST in "\${SELECTED[@]}"; do
   printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
     "$MIRROR" "$LIMIT_STATUS" "$STATS_STATIONS" "$DEFAULT_ROWS" "$REPEAT_ROWS" "$IDENTICAL" \
     "$LIMIT_ROWS" "$PAGE_ROWS" "$PAGE_COUNT" "$PAGE_COMPLETE" "$NORMALIZABLE" "$DROPPED" \
-    "\${CONTENT_LENGTH:-NA}" "\${CONTENT_ENCODING:-NA}" "\${ETAG:-NA}" "\${LAST_MODIFIED:-NA}" "\${LINK:-NA}" >> "$SUMMARY"
+    "${CONTENT_LENGTH:-NA}" "${CONTENT_ENCODING:-NA}" "${ETAG:-NA}" "${LAST_MODIFIED:-NA}" "${LINK:-NA}" >> "$SUMMARY"
 
   cat > "$PREFIX.results.txt" <<EOF
 host=$HOST
@@ -182,11 +182,11 @@ normalizable_rows=$NORMALIZABLE
 dropped_rows=$DROPPED
 limit_header_file=$PREFIX.limit.headers.txt
 captured_header_lines=$HEADER_LINES
-content_length=\${CONTENT_LENGTH:-NA}
-content_encoding=\${CONTENT_ENCODING:-NA}
-etag=\${ETAG:-NA}
-last_modified=\${LAST_MODIFIED:-NA}
-link=\${LINK:-NA}
+content_length=${CONTENT_LENGTH:-NA}
+content_encoding=${CONTENT_ENCODING:-NA}
+etag=${ETAG:-NA}
+last_modified=${LAST_MODIFIED:-NA}
+link=${LINK:-NA}
 EOF
 
   echo "Default rows: $DEFAULT_ROWS; repeat rows: $REPEAT_ROWS; byte-identical: $IDENTICAL"
