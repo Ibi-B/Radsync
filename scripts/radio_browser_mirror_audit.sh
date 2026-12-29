@@ -105,7 +105,7 @@ for HOST in "${SELECTED[@]}"; do
   DROPPED="NA"
   if [[ "$LIMIT_RC" -eq 0 ]] && jq -e 'type == "array"' "$PREFIX.limit.json" >/dev/null 2>&1; then
     LIMIT_ROWS="$(jq 'length' "$PREFIX.limit.json")"
-    NORMALIZABLE="$(jq '[.[] | select((.url_resolved // .url // "") != "" and (.name // "") != "")] | length' "$PREFIX.limit.json")"
+    NORMALIZABLE="$(jq 'def trim: gsub("^\\\\s+|\\\\s+$"; ""); [.[] | select(((.name // "") | trim) != "" and ((((.url_resolved // "") | trim) != "") or (((.url // "") | trim) != "")))] | length' "$PREFIX.limit.json")"
     DROPPED=$((LIMIT_ROWS - NORMALIZABLE))
   fi
 
@@ -116,25 +116,37 @@ for HOST in "${SELECTED[@]}"; do
   PAGE_COUNT=0
   PAGE_ROWS=0
   PAGE_COMPLETE="false"
-  while :; do
+  MAX_PAGES="${MAX_PAGES:-400}"
+  while [[ "$PAGE_COUNT" -lt "$MAX_PAGES" ]]; do
     PAGE_FILE="$PAGE_DIR/offset-$OFFSET.json"
-    set +e
-    curl --silent --show-error --location --connect-timeout "$CONNECT_TIMEOUT" --max-time "$REQUEST_TIMEOUT" \
-      -A "$USER_AGENT" -o "$PAGE_FILE" -w '%{http_code}' \
-      "$BASE/json/stations?limit=$PAGE_SIZE&offset=$OFFSET&order=stationuuid&reverse=false" \
-      > "$PAGE_DIR/offset-$OFFSET.status" 2> "$PAGE_DIR/offset-$OFFSET.stderr"
-    PAGE_RC=$?
-    set -e
-    PAGE_STATUS="$(cat "$PAGE_DIR/offset-$OFFSET.status" 2>/dev/null || echo 000)"
-    if [[ "$PAGE_RC" -ne 0 || "$PAGE_STATUS" != "200" ]] || ! jq -e 'type == "array"' "$PAGE_FILE" >/dev/null 2>&1; then
+    OK=0
+    for ATTEMPT in 1 2 3; do
+      set +e
+      curl --silent --show-error --location --connect-timeout "$CONNECT_TIMEOUT" --max-time "$REQUEST_TIMEOUT" \
+        -A "$USER_AGENT" -o "$PAGE_FILE" -w '%{http_code}' \
+        "$BASE/json/stations?limit=$PAGE_SIZE&offset=$OFFSET&order=stationuuid&reverse=false" \
+        > "$PAGE_DIR/offset-$OFFSET.status" 2> "$PAGE_DIR/offset-$OFFSET.stderr"
+      PAGE_RC=$?
+      set -e
+      PAGE_STATUS="$(cat "$PAGE_DIR/offset-$OFFSET.status" 2>/dev/null || echo 000)"
+      if [[ "$PAGE_RC" -eq 0 && "$PAGE_STATUS" == "200" ]] && jq -e 'type == "array"' "$PAGE_FILE" >/dev/null 2>&1; then
+        OK=1
+        break
+      fi
+      sleep $((ATTEMPT * 2))
+    done
+    if [[ "$OK" -ne 1 ]]; then
       echo "ERROR: paging stopped at offset=$OFFSET (curl=$PAGE_RC HTTP=$PAGE_STATUS)" | tee "$PREFIX.paging-error.txt" >&2
       break
     fi
     N="$(jq 'length' "$PAGE_FILE")"
     PAGE_COUNT=$((PAGE_COUNT + 1))
     PAGE_ROWS=$((PAGE_ROWS + N))
-    [[ "$N" -lt "$PAGE_SIZE" ]] && { PAGE_COMPLETE="true"; break; }
-    OFFSET=$((OFFSET + PAGE_SIZE))
+    if [[ "$N" -eq 0 ]]; then
+      PAGE_COMPLETE="true"
+      break
+    fi
+    OFFSET=$((OFFSET + N))
     sleep "$PAGE_DELAY"
   done
   printf 'page_size=%s\npage_count=%s\npage_rows=%s\npage_complete=%s\n' "$PAGE_SIZE" "$PAGE_COUNT" "$PAGE_ROWS" "$PAGE_COMPLETE" > "$PREFIX.paging-results.txt"
@@ -146,7 +158,36 @@ for HOST in "${SELECTED[@]}"; do
   STATS_RC=$?
   set -e
   STATS_STATIONS="NA"
-  [[ "$STATS_RC" -eq 0 && -s "$STATS" ]] && STATS_STATIONS="$(jq -r '.stations // "NA"' "$STATS" 2>/dev/null || echo NA)"
+  STATS_BROKEN="NA"
+  if [[ "$STATS_RC" -eq 0 && -s "$STATS" ]]; then
+    STATS_STATIONS="$(jq -r '.stations // "NA"' "$STATS" 2>/dev/null || echo NA)"
+    STATS_BROKEN="$(jq -r '.stations_broken // "NA"' "$STATS" 2>/dev/null || echo NA)"
+  fi
+
+  if [[ "$PAGE_COMPLETE" == "true" ]]; then
+    jq -s '
+      def trim: gsub("^\\\\s+|\\\\s+$"; "");
+      add as $r | {
+        rows: ($r | length),
+        distinct_uuids: ([$r[].stationuuid] | unique | length),
+        loader_normalizable: ([$r[] | select(((.name // "") | trim) != "" and ((((.url_resolved // "") | trim) != "") or (((.url // "") | trim) != "")))] | length),
+        distinct_resolved: ([$r[] | select(((.url_resolved // "") | trim) != "") | .url_resolved] | unique | length),
+        resolved_keys_with_dups: ([$r[] | select(((.url_resolved // "") | trim) != "") | .url_resolved] | group_by(.) | map(select(length > 1)) | length),
+        distinct_original: ([$r[] | select(((.url // "") | trim) != "") | .url] | unique | length),
+        lastcheckok: ([$r[] | select(.lastcheckok == 1)] | length),
+        favicon: ([$r[] | select(((.favicon // "") | trim) != "")] | length),
+        codec: ([$r[] | select(((.codec // "") | trim) != "")] | length),
+        bitrate_pos: ([$r[] | select((.bitrate // 0) > 0)] | length),
+        tags: ([$r[] | select(((.tags // "") | trim) != "")] | length),
+        countrycode: ([$r[] | select(((.countrycode // "") | trim) != "")] | length),
+        language: ([$r[] | select(((.language // "") | trim) != "")] | length),
+        geo: ([$r[] | select(((.geo_lat // 0) != 0) or ((.geo_long // 0) != 0))] | length),
+        votes_pos: ([$r[] | select((.votes // 0) > 0)] | length),
+        clicks_pos: ([$r[] | select((.clickcount // 0) > 0)] | length)
+      }
+    ' "$PAGE_DIR"/offset-*.json > "$PREFIX.analysis.json"
+    jq -s -r 'add | [.[].stationuuid] | sort | .[]' "$PAGE_DIR"/offset-*.json | sha256sum > "$PREFIX.uuid-set.sha256"
+  fi
 
   CONTENT_LENGTH="$(header_value 'Content-Length' "$PREFIX.limit.headers.txt")"
   CONTENT_ENCODING="$(header_value 'Content-Encoding' "$PREFIX.limit.headers.txt")"
@@ -174,6 +215,7 @@ explicit_limit=$FULL_LIMIT
 explicit_limit_http_status=$LIMIT_STATUS
 explicit_limit_rows=$LIMIT_ROWS
 stats_stations=$STATS_STATIONS
+stats_broken=$STATS_BROKEN
 page_size=$PAGE_SIZE
 page_count=$PAGE_COUNT
 page_rows=$PAGE_ROWS
