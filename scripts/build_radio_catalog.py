@@ -1241,6 +1241,48 @@ async def load_source(session, source_id, config, loader, state_dir,
             "error": str(error),
         }
 
+_PUBLIC_STRIPPED_RECORD_FIELDS = ("rawExtinf", "rawMetadata")
+
+
+def _public_stream(stream):
+    records = stream.get("sourceRecords")
+    if not records:
+        return stream
+    return {
+        **stream,
+        "sourceRecords": [
+            {k: v for k, v in record.items() if k not in _PUBLIC_STRIPPED_RECORD_FIELDS}
+            if isinstance(record, dict) else record
+            for record in records
+        ],
+    }
+
+
+def _strip_public_raw_record_fields(stations):
+    """Return export copies of stations without rawExtinf/rawMetadata in
+    streams[].sourceRecords[]. Inputs are never mutated."""
+    counts = {"stations": 0, "streams": 0, "rawExtinf_streams": 0, "rawMetadata_streams": 0}
+    public = []
+    for station in stations:
+        streams = station.get("streams")
+        if not streams:
+            public.append(station)
+            continue
+        counts["stations"] += 1
+        for stream in streams:
+            records = [r for r in (stream.get("sourceRecords") or []) if isinstance(r, dict)]
+            counts["streams"] += 1
+            counts["rawExtinf_streams"] += any("rawExtinf" in r for r in records)
+            counts["rawMetadata_streams"] += any("rawMetadata" in r for r in records)
+        public.append({**station, "streams": [_public_stream(s) for s in streams]})
+    print(
+        "public-export-strip: stations=%(stations)d streams=%(streams)d "
+        "streams_with_rawExtinf=%(rawExtinf_streams)d "
+        "streams_with_rawMetadata=%(rawMetadata_streams)d" % counts
+    )
+    return public
+
+
 async def main(state_dir=Path("state"), snapshot_store: SnapshotStore | None = None):
     version = int(datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S%f"))
     version_dir = OUTPUT / f"v{version}"
@@ -1569,6 +1611,8 @@ async def main(state_dir=Path("state"), snapshot_store: SnapshotStore | None = N
     )
     if enrichment_report.get("status") != "disabled":
         refresh_report["enrichment"] = enrichment_report
+
+    stations[:] = _strip_public_raw_record_fields(stations)
 
     def write_group(directory, groups):
         items = []
