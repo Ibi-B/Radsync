@@ -13,6 +13,10 @@ on:
         description: "Also run the timed pairwise identity matcher (up to 25 minutes)"
         type: boolean
         default: false
+      enable_radio_browser_enrichment:
+        description: "Enable post-UUID Radio Browser enrichment in the build (default off)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -117,11 +121,38 @@ jobs:
         id: build_catalogue
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          RADSYNC_RADIO_BROWSER_ENRICHMENT: ${{ inputs.enable_radio_browser_enrichment }}
         run: python -m scripts.build_radio_catalog --state-dir state
 
       - name: Validate built catalogue
         if: ${{ steps.build_catalogue.outcome == 'success' }}
         run: python scripts/validate_catalog.py
+
+      - name: Report enrichment status and output size
+        if: ${{ always() && steps.build_catalogue.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          STATIONS="$(find output -mindepth 2 -maxdepth 2 -name stations.json -path 'output/v*' | sort | tail -n 1)"
+          {
+            echo "### Enrichment status and output size"
+            echo "enable_radio_browser_enrichment: ${{ inputs.enable_radio_browser_enrichment }}"
+            echo "output files: $(find output -type f | wc -l)"
+            echo "output bytes (raw): $(find output -type f -printf '%s\n' | awk '{s+=$1} END {print s+0}')"
+            if [ -n "$STATIONS" ]; then
+              echo "stations.json bytes (raw): $(stat -c %s "$STATIONS")"
+              echo "stations.json bytes (gzip -6): $(gzip -6 -c "$STATIONS" | wc -c)"
+            fi
+            echo '```json'
+            python - <<'PY'
+          import json
+          from pathlib import Path
+
+          path = Path("state/diagnostics/source-report.json")
+          report = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+          print(json.dumps(report.get("enrichment", {"status": "not-reported"}), indent=2))
+          PY
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Summarize provider refresh report
         id: provider_summary
