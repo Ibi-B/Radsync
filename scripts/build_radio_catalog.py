@@ -1605,13 +1605,14 @@ async def main(state_dir=Path("state"), snapshot_store: SnapshotStore | None = N
         station.pop("_provenanceStatus", None)
         station.pop("_provenanceStatusBySource", None)
 
-    stations[:] = _strip_public_raw_record_fields(stations)
     enrichment_report = await asyncio.to_thread(
         apply_radio_browser_enrichment, stations,
         normalize_name=normalize_name, group_slug=group_slug,
     )
     if enrichment_report.get("status") != "disabled":
         refresh_report["enrichment"] = enrichment_report
+
+    stations[:] = _strip_public_raw_record_fields(stations)
 
     def write_group(directory, groups):
         items = []
