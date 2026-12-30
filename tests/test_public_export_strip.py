@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 
 import scripts.build_radio_catalog as build
+from sources.external_state import _station_provenance_status
 
 strip = build._strip_public_raw_record_fields
 
@@ -14,6 +15,8 @@ strip = build._strip_public_raw_record_fields
 def record(source, extinf="#EXTINF:-1,Title", metadata=None):
     return {
         "source": source,
+        "sourceUrl": "https://example.test/playlists/x.m3u",
+        "playlistRepository": "example/playlists",
         "playlistPath": "stations/x.m3u",
         "entryIndex": 3,
         "rawName": "Title",
@@ -143,16 +146,18 @@ class PublicExportStripTests(unittest.TestCase):
         self.assertNotIn("rawExtinf", json.dumps(result))
 
     def test_provenance_status_unchanged_after_strip(self):
-        status = getattr(build, "_station_provenance_status", None)
-        if status is None:
-            self.skipTest("_station_provenance_status not available")
-        stations = [station("u1", "A", ("iprd",))]
-        try:
-            before = status(copy.deepcopy(stations[0]), "iprd")
-        except TypeError:
-            self.skipTest("_station_provenance_status signature differs; adjust call")
-        run_strip(stations)
-        self.assertEqual(before, status(copy.deepcopy(stations[0]), "iprd"))
+        stations = [station("u1", "A", ("iprd",)), station("u2", "B", ("alon-drilich",))]
+
+        def statuses(items):
+            return [
+                _station_provenance_status(copy.deepcopy(item), item["streams"][0]["source"])
+                for item in items
+            ]
+
+        before = statuses(stations)
+        result, _ = run_strip(stations)
+        self.assertEqual(before, statuses(stations))
+        self.assertNotEqual(before, statuses(result))
 
     def test_station_uuids_identical_with_and_without_strip(self):
         def build_inputs():
