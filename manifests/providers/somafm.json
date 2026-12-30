@@ -29,19 +29,5 @@
       "minStationCount": 40,
       "minStreamCount": 150
     }
-  },
-  "rotationCleanup": [
-    {
-      "deleteKey": "radsync/state/current/somafm/52718372651-a2bcd74011c0/sha256/4effb1ea9516e4cf456c758ef01e59275cc085eca9f554679c0edcef31807d7d/active.jsonl.zst",
-      "replacementKey": "radsync/state/previous/somafm/52749513474-eafa85777fc0/sha256/4effb1ea9516e4cf456c758ef01e59275cc085eca9f554679c0edcef31807d7d/previous.jsonl.zst",
-      "replacementRole": "previous",
-      "sha256": "4effb1ea9516e4cf456c758ef01e59275cc085eca9f554679c0edcef31807d7d"
-    },
-    {
-      "deleteKey": "radsync/state/previous/somafm/52718372651-a2bcd74011c0/sha256/29cc5b9a6fad319615fd8bec7b5bdf594252e41354ded28de2cdc50c560ea89e/previous.jsonl.zst",
-      "replacementKey": "radsync/state/archive/somafm/2026-12-30T12-31-30Z-52749513474-eafa85777fc0-29cc5b9a6fad319615fd8bec7b5bdf594252e41354ded28de2cdc50c560ea89e.jsonl.zst",
-      "replacementRole": "archive",
-      "sha256": "29cc5b9a6fad319615fd8bec7b5bdf594252e41354ded28de2cdc50c560ea89e"
-    }
-  ]
+  }
 }
