@@ -74,3 +74,9 @@ The allowlist lives in `VALID_EMPTY_PLAYLIST_ALLOWLIST` in `sources/github_playl
 - A qualifying file is classified `valid-empty` and is not counted as skipped. Prior records attributed to that path are not preserved, because the upstream file is intentionally empty.
 - The exemption never applies to retrieval failures, decode or parse failures, other paths, or other repositories. Those remain fail-closed.
 - Changing the allowlist requires a reviewed change that records the upstream inspection of each added file, and an update to the regression tests.
+
+## Post-UUID metadata enrichment
+
+- Radio Browser enrichment (`sources/radio_browser_enrichment.py`) runs only after canonical identity assignment. It is metadata-only and fill-only: it never changes `stationUuid`, provider IDs, source records or stream alternatives, and never overwrites a non-empty field.
+- A matching stream URL remains duplicate-endpoint evidence only. Enrichment is not identity or merge evidence, and it must not be used to merge, split or re-key stations.
+- If enrichment cannot run, the build proceeds unenriched. The report's `tierN_single_name_mismatch` counters expose single-URL matches whose names differ, for review.
