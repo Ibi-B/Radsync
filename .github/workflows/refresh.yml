@@ -131,6 +131,7 @@ jobs:
         id: build_catalogue
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          RADSYNC_RADIO_BROWSER_ENRICHMENT: "1"
         run: python -m scripts.build_radio_catalog --state-dir state
 
       - name: Validate published catalogue
